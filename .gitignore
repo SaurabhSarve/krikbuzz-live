@@ -34,3 +34,7 @@ Thumbs.db
 *.sql.dump
 *.bak
 tmp/
+
+# Generated demo video/audio binaries (host via GitHub Release or YouTube Unlisted)
+docs/showcase/*.mp4
+docs/showcase/*.mp3

@@ -6,6 +6,15 @@ A real-time, full-stack cricket match centre built with **React 18 + TypeScript*
 
 ---
 
+## Demo Video
+
+- **Script & Recording Guide:** [docs/SHOWCASE_SCRIPT.md](./docs/SHOWCASE_SCRIPT.md)
+- **Interactive Browser Showcase Player:** [docs/showcase/index.html](./docs/showcase/index.html)
+- **Production Report & Metadata:** [docs/showcase/recording-report.md](./docs/showcase/recording-report.md) · [docs/showcase/video-metadata.txt](./docs/showcase/video-metadata.txt)
+- **Rendered MP4 (local artifact, gitignored):** `docs/showcase/krikbuzz-live-demo.mp4` (`1920×1080`, 30 fps, H.264/AAC, `en-IN-PrabhatNeural` narration, `00:02:40.08`, `23.11 MB`). Upload to YouTube (Unlisted) or a GitHub Release when sharing publicly.
+
+---
+
 ## Screenshots
 
 *Actual screenshots captured from the running application (`http://localhost:5174/` connected to Docker PostgreSQL 16, Redis 7 Pub/Sub, and Gemini AI).*
