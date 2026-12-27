@@ -46,9 +46,30 @@ class RedisEventBus implements EventBus {
   private emitter = new EventEmitter();
 
   constructor(redisUrl: string) {
-    this.pub = new Redis(redisUrl, { maxRetriesPerRequest: 3, lazyConnect: true });
-    this.sub = new Redis(redisUrl, { maxRetriesPerRequest: 3, lazyConnect: true });
+    this.pub = new Redis(redisUrl, {
+      maxRetriesPerRequest: 2,
+      connectTimeout: 5000,
+      lazyConnect: true,
+      retryStrategy: (times) => Math.min(times * 500, 10_000),
+    });
+    this.sub = new Redis(redisUrl, {
+      maxRetriesPerRequest: 2,
+      connectTimeout: 5000,
+      lazyConnect: true,
+      retryStrategy: (times) => Math.min(times * 500, 10_000),
+    });
     this.emitter.setMaxListeners(100);
+
+    this.pub.on("error", (err) => {
+      logger.warn("Redis Pub client error", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
+    this.sub.on("error", (err) => {
+      logger.warn("Redis Sub client error", {
+        error: err instanceof Error ? err.message : String(err),
+      });
+    });
 
     this.sub.on("message", (channel, message) => {
       if (channel !== CHANNEL) return;
@@ -112,4 +133,8 @@ export async function initializeEventBus(): Promise<EventBus> {
 
 export function getEventBus(): EventBus {
   return activeBus;
+}
+
+export async function closeEventBus(): Promise<void> {
+  await activeBus.close();
 }

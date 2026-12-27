@@ -6,18 +6,22 @@ services:
     region: singapore
     rootDir: .
     buildCommand: npm install && npm run build:backend
-    startCommand: npx prisma db push --schema=apps/backend/prisma/schema.prisma --skip-generate && node apps/backend/dist/server.js
+    startCommand: npx prisma migrate deploy --schema=apps/backend/prisma/schema.prisma && node apps/backend/dist/server.js
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:
       - key: NODE_ENV
         value: production
+      - key: HOST
+        value: "0.0.0.0"
       - key: PORT
         value: "10000"
       - key: DATABASE_URL
         fromDatabase:
           name: krikbuzz-live-db
           property: connectionString
+      - key: REDIS_URL
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: CORS_ORIGINS
@@ -30,10 +34,14 @@ services:
         sync: false
       - key: GEMINI_MODEL
         value: gemini-3.5-flash-lite
+      - key: DEMO_FAN_PASSWORD
+        sync: false
       - key: ADMIN_EMAIL
         sync: false
       - key: ADMIN_PASSWORD
         sync: false
+      - key: LOG_LEVEL
+        value: info
 
 databases:
   - name: krikbuzz-live-db

@@ -2,7 +2,8 @@ import http from "node:http";
 import { env } from "./config/env.js";
 import { createApp } from "./app.js";
 import { disconnectPrisma, prisma } from "./db/prisma.js";
-import { initializeEventBus } from "./services/eventBus.js";
+import { closeEventBus, initializeEventBus } from "./services/eventBus.js";
+import { closeRedisClient, initializeRedisClient } from "./services/redisClient.js";
 import { wsHub } from "./services/wsHub.js";
 import { demoSimulator } from "./services/simulatorService.js";
 import { logger } from "./utils/logger.js";
@@ -10,6 +11,8 @@ import { logger } from "./utils/logger.js";
 async function bootstrap() {
   // Initialize event bus (Redis Pub/Sub when REDIS_URL is configured, else in-memory)
   await initializeEventBus();
+  // Initialize shared Redis client for cross-instance rate limiting
+  await initializeRedisClient();
 
   const app = createApp();
   const server = http.createServer(app);
@@ -45,6 +48,8 @@ async function bootstrap() {
 
     demoSimulator.stop();
     await wsHub.close();
+    await closeEventBus();
+    await closeRedisClient();
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await disconnectPrisma();
 

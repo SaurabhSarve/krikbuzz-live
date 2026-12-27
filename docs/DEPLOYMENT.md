@@ -7,9 +7,9 @@
 | Component | Recommended Service | Requirement |
 | --- | --- | --- |
 | Frontend (Static PWA) | Vercel (`apps/frontend`, Vite preset) | SPA rewrite rules (included in `apps/frontend/vercel.json`) |
-| Backend API + WebSocket | Render Web Service (`render.yaml`) or Railway/Fly.io | Must support **persistent WebSocket connections** & long-running simulator process |
-| PostgreSQL | Render Managed PostgreSQL / Neon / Supabase | PostgreSQL 16+ with connection pooling |
-| Redis Pub/Sub | Upstash Redis / Render Key Value | Required only when scaling backend horizontally (`> 1` instance) |
+| Backend API + WebSocket | Render Web Service (`render.yaml`, `prisma migrate deploy`) or Railway/Fly.io | Must support **persistent WebSocket connections** & long-running simulator process |
+| PostgreSQL | Render Managed PostgreSQL / Neon / Supabase | PostgreSQL 16+ with automated backups |
+| Redis Pub/Sub & Rate Limits | Upstash Redis / Render Key Value | Shared Pub/Sub WS fan-out + cross-instance rate limiting (`HybridRateLimitStore` / Lua ZSET) |
 | AI | Google Gemini API (`gemini-3.5-flash-lite`) | Server-side `GEMINI_API_KEY` only; deterministic fallbacks active if unset |
 
 ## Required Production Environment Variables
@@ -56,6 +56,6 @@
 
 | Tier | Status | Notes |
 | --- | --- | --- |
-| Local Demo | **Ready (GO)** | Docker PG 16 + Redis 7 + live Gemini + simulator verified |
-| Evaluation / Submission | **Ready (GO)** | Docs, screenshots, isolated tests, security & UX fixes verified |
-| Public Production | **Conditional** | Requires cloud credentials, Redis-backed rate limits, and automated DB backups |
+| Local Demo | **Ready (GO)** | Docker PG 16 + Redis 7 (Pub/Sub + rate limits) + live Gemini + simulator verified |
+| Evaluation / Submission | **Ready (GO)** | Docs, screenshots, isolated PG E2E, 50-client WS load test, security & UX fixes verified |
+| Public Production | **CONDITIONAL (Blocked on Auth/Secrets)** | `render.yaml` & `vercel.json` ready; requires external Render/Vercel/PG/Redis account login, cost approval, and secret provisioning |

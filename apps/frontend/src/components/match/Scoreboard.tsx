@@ -38,7 +38,13 @@ export function Scoreboard({
 
   return (
     <section
-      aria-label="Live scoreboard"
+      aria-label={
+        scorecard.status === "LIVE"
+          ? "Live scoreboard"
+          : scorecard.status === "SCHEDULED"
+          ? "Upcoming match preview"
+          : "Match scoreboard"
+      }
       className="kb-card relative overflow-hidden border-white/10 bg-navy-900"
     >
       {/* Atmospheric stadium floodlight backdrop */}
@@ -64,7 +70,11 @@ export function Scoreboard({
             </span>
           </div>
           <div className="shrink-0">
-            <ConnectionBadge state={wsState} offlineSnapshotAt={offlineSnapshotAt} />
+            <ConnectionBadge
+              state={wsState}
+              offlineSnapshotAt={offlineSnapshotAt}
+              connectedLabel={scorecard.status === "LIVE" ? "Live" : "Connected"}
+            />
           </div>
         </div>
 

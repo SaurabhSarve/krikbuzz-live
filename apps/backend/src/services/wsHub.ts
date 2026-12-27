@@ -3,6 +3,7 @@ import { WebSocket, WebSocketServer } from "ws";
 import { URL } from "node:url";
 import { prisma } from "../db/prisma.js";
 import { getEventBus } from "./eventBus.js";
+import { isAllowedOrigin } from "../middleware/security.js";
 import { logger } from "../utils/logger.js";
 
 export interface BallWireEvent {
@@ -140,6 +141,13 @@ export class WebSocketHub {
 
     server.on("upgrade", (req, socket, head) => {
       try {
+        const origin = typeof req.headers.origin === "string" ? req.headers.origin : undefined;
+        if (!isAllowedOrigin(origin)) {
+          socket.write("HTTP/1.1 403 Forbidden\r\n\r\n");
+          socket.destroy();
+          return;
+        }
+
         const parsedUrl = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
         if (parsedUrl.pathname !== "/ws") {
           socket.write("HTTP/1.1 404 Not Found\r\n\r\n");
@@ -148,6 +156,12 @@ export class WebSocketHub {
         }
 
         const matchId = parsedUrl.searchParams.get("matchId") ?? "demo";
+        if (!/^[a-zA-Z0-9_-]{1,64}$/.test(matchId)) {
+          socket.write("HTTP/1.1 400 Bad Request\r\n\r\n");
+          socket.destroy();
+          return;
+        }
+
         const sinceRaw = parsedUrl.searchParams.get("since");
         const parsedSince = sinceRaw !== null ? Number.parseInt(sinceRaw, 10) : 0;
         const since = Number.isFinite(parsedSince) && parsedSince >= 0 ? parsedSince : 0;

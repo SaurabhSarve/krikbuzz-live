@@ -4,6 +4,7 @@ import { AppError } from "../middleware/errorHandler.js";
 import { moderateChatMessage } from "./ai/moderation.js";
 import { sanitizePlainText } from "../utils/sanitize.js";
 import { wsHub } from "./wsHub.js";
+import { HybridSlidingWindowLimiter } from "./rateLimitStore.js";
 
 export const chatMessageSchema = z.object({
   text: z
@@ -14,31 +15,28 @@ export const chatMessageSchema = z.object({
 });
 
 // Sliding-window rate limit: 5 messages per 10 seconds per user
+// Backed by shared Redis ZSET Lua script when available, with safe in-memory fallback
 const WINDOW_MS = 10_000;
 const MAX_MESSAGES_PER_WINDOW = 5;
-const userTimestamps = new Map<string, number[]>();
+const chatLimiter = new HybridSlidingWindowLimiter(
+  "krikbuzz:rl:chat:",
+  WINDOW_MS,
+  MAX_MESSAGES_PER_WINDOW
+);
 
 export function resetChatRateLimits(): void {
-  userTimestamps.clear();
+  chatLimiter.reset();
 }
 
 export function checkChatRateLimit(userId: string, now: number = Date.now()): {
   allowed: boolean;
   retryAfterMs: number;
 } {
-  const cutoff = now - WINDOW_MS;
-  const history = (userTimestamps.get(userId) ?? []).filter((t) => t > cutoff);
+  return chatLimiter.checkMemory(userId, now);
+}
 
-  if (history.length >= MAX_MESSAGES_PER_WINDOW) {
-    const oldest = history[0];
-    const retryAfterMs = Math.max(250, oldest + WINDOW_MS - now);
-    userTimestamps.set(userId, history);
-    return { allowed: false, retryAfterMs };
-  }
-
-  history.push(now);
-  userTimestamps.set(userId, history);
-  return { allowed: true, retryAfterMs: 0 };
+export async function checkChatRateLimitAsync(userId: string, now: number = Date.now()) {
+  return chatLimiter.check(userId, now);
 }
 
 export async function getOrCreateChatRoom(matchId: string) {
@@ -61,8 +59,8 @@ export async function postChatMessage(matchId: string, userId: string, rawInput:
     throw new AppError(400, "Message cannot be empty");
   }
 
-  // 1. Server-side sliding-window rate limit (5 messages / 10s per user)
-  const limit = checkChatRateLimit(userId);
+  // 1. Server-side sliding-window rate limit (5 messages / 10s per user, Redis-backed when available)
+  const limit = await checkChatRateLimitAsync(userId);
   if (!limit.allowed) {
     throw new AppError(
       429,

@@ -4,9 +4,11 @@ import type { WsConnectionState } from "../../lib/types";
 export function ConnectionBadge({
   state,
   offlineSnapshotAt,
+  connectedLabel = "Live",
 }: {
   state: WsConnectionState;
   offlineSnapshotAt?: string | null;
+  connectedLabel?: string;
 }) {
   if (state === "live") {
     return (
@@ -16,7 +18,7 @@ export function ConnectionBadge({
         title="Connected to real-time match stream"
       >
         <span className="h-2 w-2 rounded-full bg-accent" aria-hidden="true" />
-        Live
+        {connectedLabel}
       </span>
     );
   }

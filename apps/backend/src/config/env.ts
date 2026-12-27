@@ -54,8 +54,11 @@ if (!parsed.success) {
 
 export const env: AppEnv = parsed.data;
 
-if (env.NODE_ENV === "production" && env.JWT_SECRET.startsWith("dev-only-")) {
-  throw new Error("JWT_SECRET must be set to a strong secret in production");
+if (
+  env.NODE_ENV === "production" &&
+  (env.JWT_SECRET.startsWith("dev-only-") || env.JWT_SECRET.length < 32)
+) {
+  throw new Error("JWT_SECRET must be at least 32 characters and non-default in production");
 }
 
 export const corsOriginsList = env.CORS_ORIGINS.split(",")
