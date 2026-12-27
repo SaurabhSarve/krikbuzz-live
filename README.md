@@ -37,7 +37,12 @@ Built by **Saurabh Sarve** (`SaurabhSarve/krikbuzz-live`) for the AccioJob AI Op
 
 ---
 
-## Local Setup
+## Local Setup (Windows PowerShell & CMD)
+
+### Prerequisites
+- Node.js 20+ and npm 10+
+- Docker Desktop running (`krikbuzz-postgres` on port `5432`, `krikbuzz-redis` on port `6379`)
+- Note: Do **not** use a separate local Windows PostgreSQL instance on port `5433`; this app targets Docker PostgreSQL on port `5432`.
 
 ### 1. Install Dependencies
 ```powershell
@@ -46,31 +51,82 @@ cd krikbuzz-live
 npm install
 ```
 
-### 2. Configure Environment
-Copy `.env.example` to `apps/backend/.env` and `apps/frontend/.env` and update values. Never commit `.env` files.
-
-### 3. Start PostgreSQL
-Option A — Docker Compose:
+### 2. Start Docker PostgreSQL 16 & Redis 7
 ```powershell
 docker compose up -d postgres redis
-```
-Option B — Built-in local PostgreSQL (no Docker required):
-```powershell
-npx tsx apps/backend/scripts/start-local-db.ts
+docker ps
 ```
 
-### 4. Apply Schema & Seed
+Verify both containers report `(healthy)` and test connectivity:
+```powershell
+docker exec krikbuzz-redis redis-cli ping
+```
+
+### 3. Configure Environment Files (IMPORTANT for npm workspaces)
+Prisma CLI reads `.env` from the **workspace directory** (`apps/backend/.env`), **not** the repository root. Never commit real `.env` files.
+
+Create `apps/backend/.env` (UTF-8 **without BOM**):
+```env
+NODE_ENV=development
+PORT=4000
+HOST=0.0.0.0
+DATABASE_URL=postgresql://krikbuzz:YOUR_URL_ENCODED_PASSWORD@localhost:5432/krikbuzz_live?schema=public
+REDIS_URL=redis://localhost:6379
+JWT_SECRET=YOUR_STRONG_64_CHAR_RANDOM_SECRET
+JWT_EXPIRES_IN=7d
+CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
+SIMULATOR_ENABLED=true
+SIMULATOR_INTERVAL_MS=2800
+SIMULATOR_LEASE_MS=15000
+SIMULATOR_RESTART_DELAY_MS=12000
+ADMIN_EMAIL=
+ADMIN_PASSWORD=
+ADMIN_NAME=Match Admin
+DEMO_FAN_EMAIL=fan@krikbuzz.live
+DEMO_FAN_PASSWORD=YOUR_SECURE_DEMO_PASSWORD
+DEMO_FAN_NAME=Demo Fan
+GEMINI_API_KEY=
+GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_TIMEOUT_MS=8000
+GEMINI_MAX_RETRIES=2
+LOG_LEVEL=info
+```
+
+Create `apps/frontend/.env`:
+```env
+VITE_API_URL=http://localhost:4000
+VITE_WS_URL=ws://localhost:4000/ws
+```
+
+### 4. Generate Prisma Client, Migrate & Seed
 ```powershell
 npm run db:generate
-npx prisma db push --schema=apps/backend/prisma/schema.prisma
+npm run db:migrate
 npm run db:seed
 ```
+To inspect migration status, run inside `apps/backend` so Prisma loads `apps/backend/.env`:
+- **PowerShell:**
+  ```powershell
+  Set-Location apps\backend; npx prisma migrate status
+  ```
+- **CMD:**
+  ```cmd
+  cd apps\backend && npx prisma migrate status
+  ```
 
 ### 5. Run Development Servers
+Open two terminals at the repo root:
 ```powershell
 npm run dev:backend   # http://localhost:4000 (WS: ws://localhost:4000/ws)
-npm run dev:frontend  # http://localhost:5173
+npm run dev:frontend  # http://localhost:5173 (falls back to 5174 if 5173 is busy)
 ```
+
+### Troubleshooting
+- **`Environment variable not found: DATABASE_URL`** — Ensure `.env` exists at `apps/backend/.env` (not only repo root) and run Prisma commands via root npm scripts (`npm run db:migrate`) or from inside `apps/backend`.
+- **`Error code: P1012: URL must start with postgresql://`** — Check for a doubled prefix (`DATABASE_URL=DATABASE_URL=postgresql://...`), surrounding quotes, or a UTF-8 BOM written by PowerShell 5.1 `Set-Content -Encoding UTF8`. Write UTF-8 without BOM.
+- **Database auth fails when password contains `@`, `#`, `:`, `/`** — URL-encode special characters in `DATABASE_URL` (e.g., `@` → `%40`).
+- **Port `5173` already in use** — Vite automatically switches to `5174`; backend development CORS allows any `http://localhost:<port>`.
+- **Redis unreachable** — Backend logs a warning and gracefully falls back to in-memory `EventBus` for single-instance mode.
 
 ---
 
@@ -159,9 +215,11 @@ See [API.md](./API.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [DATABASE.md](./DA
 - **Backend unit + race-condition tests:** 14 passed, 0 failed (`cricketEngine.test.ts`, `wsHub.test.ts`, `ai.test.ts`, `predictionService.test.ts`)
 - **Frontend component tests:** 2 passed, 0 failed (`App.test.tsx`)
 - **Full PostgreSQL + Supertest + WS integration tests:** 7 passed, 0 failed (`integration.test.ts`, 846ms)
-- **50-client simultaneous WebSocket load & reconnect replay test** (`scripts/load-test.ts`):
-  - Connected: `50 / 50` in `123 ms`
-  - Sequence span observed: `1..26` (26 unique balls)
+- **50-client simultaneous WebSocket load & reconnect replay test (Live Docker PostgreSQL 16 + Redis 7 Pub/Sub + Gemini)** (`ws://localhost:4000/ws`):
+  - Connected: `50 / 50` in `145 ms`
+  - Sequence span observed: `1..32` (32 unique balls)
   - Reconnected mid-stream clients tested: `5`
   - Missing events: `0` | Duplicates: `0` | Ordering violations: `0` | Errors: `0`
-  - Live delivery latency: avg `12 ms`, p95 `18 ms`, max `19 ms`
+  - Live delivery latency: avg `45 ms`, p95 `240 ms`, max `241 ms`
+- **Legacy local embedded PostgreSQL 50-client benchmark** (`scripts/verify-e2e.ts`):
+  - Connected: `50 / 50` in `123 ms` | Sequence span: `1..26` | 0 missing / 0 duplicates / 0 ordering violations | avg `12 ms`, p95 `18 ms`, max `19 ms`
