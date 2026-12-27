@@ -1,39 +1,94 @@
 # Krikbuzz Live
 
-> **Your Cricket. Your Moment. Live.**
+> **Cricket never stops.** — Every ball. Every boundary. Every moment. Follow the game live.
 
-A full-stack, real-time cricket match centre featuring an authoritative server-side cricket scoring engine, an always-live backend demo simulator (`id: "demo"`), race-free WebSocket replay and recovery, over-by-over fan predictions with deterministic leaderboard tie-breakers, rate-limited AI-moderated fan chat, and fact-grounded Gemini AI insights.
-
-Built by **Saurabh Sarve** (`SaurabhSarve/krikbuzz-live`) for the AccioJob AI Open Round 2 Full Stack Developer Build challenge.
+A real-time, full-stack cricket match centre built with **React 18 + TypeScript**, **Node.js + Express**, **PostgreSQL 16 + Prisma ORM**, **Redis 7 Pub/Sub**, **WebSockets**, and **Google Gemini AI**.
 
 ---
 
-## Core Features
+## Screenshots
 
-- **Always-Live Demo Match (`demo`)** — Runs autonomously on the backend with PostgreSQL lease locking so multiple server instances never emit duplicate deliveries. Persists every ball, increments monotonic integer `seq`, transitions innings, completes matches, and automatically starts fresh cycles.
-- **Race-Free WebSocket Streaming (`/ws?matchId=<id>&since=<seq>`)** — Registers clients in `BUFFERING` mode *before* querying PostgreSQL for replay events, streams missed balls in sequence order, synchronously drains buffered live events with deduplication, and flips to `LIVE` with zero missed balls or ordering violations.
-- **Authoritative Cricket Scoring Engine** — Pure, unit-tested engine supporting dots, 1s, 2s, 3s, 4s, 6s, wides, no-balls, byes, leg byes, wickets (bowled, caught, LBW, run out, stumped, hit wicket), strike rotation, bowler rotation, partnerships, fall of wickets, target chases, CRR/RRR, SR, and economy.
-- **Predictions & Leaderboard** — Predict `0-5`, `6-10`, or `11+` runs before each over begins. Locks atomically when the first ball (even a wide/no-ball) of that over is bowled. Scores after over completion (`10` exact, `3` adjacent, `0` miss) inside a PostgreSQL transaction.
-- **Fan Chat & Moderation** — Real-time match chat with a server-side sliding-window rate limit (`5` messages / `10` seconds per user, HTTP `429`) and AI + deterministic fallback moderation blocking abuse with HTTP `422` before saving or broadcasting.
-- **Grounded Gemini AI Suite** —
-  1. **Async Ball-by-Ball Commentary** (never delays live scoreboard or WS broadcast; deterministic fallback).
-  2. **Ask the Match** (`POST /api/matches/:id/ask`): Intent classification → PostgreSQL facts → Gemini phrasing → Numerical fact validation → `{"answer":"..."}`. Refuses unsupported questions cleanly.
-  3. **AI Chat Moderation** (separate structured JSON safety classifier + deterministic fallback).
-  4. **Bonus: AI Innings Highlights** (`GET /api/matches/:id/summary`).
-- **Premium Responsive PWA Frontend** — Midnight navy & emerald broadcast aesthetic, Recharts Manhattan & Worm visualizations, mobile bottom navigation (tested 360px–1440px+), browser wicket alerts, voice Ask-the-Match, and honest offline scorecard snapshots showing the exact last sync timestamp.
+*Actual screenshots captured from the running application (`http://localhost:5174/` connected to Docker PostgreSQL 16, Redis 7 Pub/Sub, and Gemini AI).*
 
----
-
-## Tech Stack
-
-| Layer | Technology |
+| Desktop Homepage | Featured Broadcast & Match Centre |
 | --- | --- |
-| Frontend | React 18, TypeScript, Vite, Tailwind CSS, Framer Motion, Lucide React, React Router, TanStack Query, Recharts |
-| Backend | Node.js 20, Express, TypeScript, `ws`, Zod, JWT, `bcryptjs`, Helmet, CORS, `express-rate-limit` |
-| Database | PostgreSQL 16 + Prisma ORM (`15` normalized models) |
-| Realtime Scaling | Modular EventBus (In-Memory default + optional Redis Pub/Sub via `REDIS_URL`) |
+| ![Desktop Homepage](./docs/screenshots/homepage-desktop.png) | ![Featured Broadcast](./docs/screenshots/featured-broadcast.png) |
+
+| Live Scoreboard | Broadcast Commentary Timeline |
+| --- | --- |
+| ![Live Scoreboard](./docs/screenshots/live-scoreboard.png) | ![Commentary Timeline](./docs/screenshots/commentary-timeline.png) |
+
+| Scorecard | Ask the Match AI |
+| --- | --- |
+| ![Scorecard](./docs/screenshots/scorecard.png) | ![Ask AI](./docs/screenshots/ask-ai.png) |
+
+| Mobile Homepage (`390×844`) | Mobile Live Match (`390×844`) |
+| --- | --- |
+| ![Mobile Homepage](./docs/screenshots/homepage-mobile.png) | ![Mobile Live Match](./docs/screenshots/live-match-mobile.png) |
+
+---
+
+## Key Features
+
+- **Live Cricket Scores & Always-Live Demo Match (`demo`)** — Runs autonomously on the backend with PostgreSQL lease locking so multiple server instances never emit duplicate deliveries. Preserves monotonic integer `seq` across innings and cycles.
+- **Race-Free WebSocket Streaming (`/ws?matchId=<id>&since=<seq>`)** — Registers clients in `BUFFERING` mode *before* querying replay events from PostgreSQL, streams missed balls in order, synchronously drains buffered live events with deduplication, and flips atomically to `LIVE`.
+- **Vertical Broadcast Commentary Timeline** — Real-time Gemini commentary (async, non-blocking, deterministic fallback), `SIX!` / `FOUR` / `WICKET` callouts, `Auto-scroll On / Paused` toggle, and floating **Jump to Latest** button.
+- **Full Scorecards, Squads & Stats** — Authoritative batting/bowling cards, active striker/bowler highlights, extras, partnerships, fall of wickets, real 11-player rosters with captain badges, and lazy-loaded Recharts Manhattan/Worm graphs.
+- **Over-by-Over Predictions & Leaderboard** — Predict `0-5`, `6-10`, or `11+` runs before each over begins (server-side lock on first delivery). Scored atomically (`10` exact, `3` adjacent, `0` miss) with deterministic tie-breakers.
+- **Fan Community Chat & Moderation** — Real-time match chat with a `5` messages / `10` seconds rate limit (`429`) and pre-persistence AI + deterministic fallback moderation (`422`).
+- **Grounded Ask the Match AI (`POST /api/matches/:id/ask`)** — Classifies intent, fetches verified PostgreSQL facts, optionally phrases with Gemini (`gemini-3.5-flash-lite`), validates every required number, refuses out-of-scope questions, and protects quota with a dedicated `20 req/min` limiter.
+- **Authentication & RBAC** — `bcrypt` password hashing, signed JWT Bearer tokens, public signup hardcoded to `fan`, and server-side admin verification on `POST /api/matches/:id/simulate`.
+- **Offline PWA Support** — Service worker caches app shell; `localStorage` stores last synchronized scorecard snapshot and honestly labels offline timestamps.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite 6, React Router 7, Tailwind CSS, Framer Motion, Lucide React, TanStack Query, Recharts |
+| Backend | Node.js 20, Express 4, TypeScript, `ws`, Zod 4, JWT, `bcryptjs`, Helmet, CORS, `express-rate-limit` |
+| Database & Cache | PostgreSQL 16, Prisma ORM 6 (`15` normalized models), Redis 7 Pub/Sub (`ioredis`) |
 | AI | Google Gemini (`@google/genai`, default `gemini-3.5-flash-lite`) + deterministic fallbacks |
-| Testing | Vitest, React Testing Library, Supertest, `embedded-postgres` integration suite, 50-client WS load test |
+| Testing | Vitest 4, jsdom 29, React Testing Library, Supertest, `embedded-postgres` isolated integration suite, 50-client WS load test |
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph Client["React 18 + Vite PWA"]
+    UI["Pages & Match Centre"]
+    WS["MatchWebSocketClient\n(lastSeq + Dedup + Gap Recovery)"]
+  end
+
+  subgraph Backend["Node.js 20 + Express + ws"]
+    API["REST API (/api/*)"]
+    Engine["Pure Cricket Scoring Engine"]
+    Sim["Always-Live Simulator\n(DB Lease Lock)"]
+    Hub["Race-Free WebSocket Hub\n(/ws?matchId=...&since=...)"]
+    Bus["EventBus\n(Redis Pub/Sub or In-Memory)"]
+    AI["Gemini AI Services"]
+  end
+
+  subgraph Infra["Data & External"]
+    PG[("PostgreSQL 16\n(Prisma ORM)")]
+    Redis[("Redis 7 Pub/Sub")]
+    Gemini["Google Gemini API"]
+  end
+
+  UI -->|HTTPS / Bearer JWT| API
+  WS <-->|WS / WSS| Hub
+  API --> Engine --> PG
+  Sim --> Engine --> PG
+  Sim --> Bus
+  API --> Bus
+  Bus --> Redis --> Hub
+  AI --> Gemini
+  API --> AI
+  Hub -->|Replay Query| PG
+```
 
 ---
 
@@ -41,13 +96,11 @@ Built by **Saurabh Sarve** (`SaurabhSarve/krikbuzz-live`) for the AccioJob AI Op
 
 ### Prerequisites
 - Node.js 20+ and npm 10+
-- Docker Desktop running (`krikbuzz-postgres` on port `5432`, `krikbuzz-redis` on port `6379`)
-- Note: Do **not** use a separate local Windows PostgreSQL instance on port `5433`; this app targets Docker PostgreSQL on port `5432`.
+- Docker Desktop running (`postgres:16-alpine` on port `5432`, `redis:7-alpine` on port `6379`)
+- Note: Do **not** point this app at a separate local Windows PostgreSQL service on port `5433`.
 
 ### 1. Install Dependencies
 ```powershell
-git clone https://github.com/SaurabhSarve/krikbuzz-live.git
-cd krikbuzz-live
 npm install
 ```
 
@@ -57,40 +110,14 @@ docker compose up -d postgres redis
 docker ps
 ```
 
-Verify both containers report `(healthy)` and test connectivity:
-```powershell
-docker exec krikbuzz-redis redis-cli ping
-```
+### 3. Configure Environment Files
+Prisma CLI loads `.env` from the backend workspace directory (`apps/backend/.env`), **not** the repository root. Never commit real `.env` files.
 
-### 3. Configure Environment Files (IMPORTANT for npm workspaces)
-Prisma CLI reads `.env` from the **workspace directory** (`apps/backend/.env`), **not** the repository root. Never commit real `.env` files.
-
-Create `apps/backend/.env` (UTF-8 **without BOM**):
-```env
-NODE_ENV=development
-PORT=4000
-HOST=0.0.0.0
-DATABASE_URL=postgresql://krikbuzz:YOUR_URL_ENCODED_PASSWORD@localhost:5432/krikbuzz_live?schema=public
-REDIS_URL=redis://localhost:6379
-JWT_SECRET=YOUR_STRONG_64_CHAR_RANDOM_SECRET
-JWT_EXPIRES_IN=7d
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-SIMULATOR_ENABLED=true
-SIMULATOR_INTERVAL_MS=2800
-SIMULATOR_LEASE_MS=15000
-SIMULATOR_RESTART_DELAY_MS=12000
-ADMIN_EMAIL=
-ADMIN_PASSWORD=
-ADMIN_NAME=Match Admin
-DEMO_FAN_EMAIL=fan@krikbuzz.live
-DEMO_FAN_PASSWORD=YOUR_SECURE_DEMO_PASSWORD
-DEMO_FAN_NAME=Demo Fan
-GEMINI_API_KEY=
-GEMINI_MODEL=gemini-3.5-flash-lite
-GEMINI_TIMEOUT_MS=8000
-GEMINI_MAX_RETRIES=2
-LOG_LEVEL=info
-```
+Create `apps/backend/.env` (UTF-8 **without BOM**; see [.env.example](./.env.example)):
+- Set `DATABASE_URL` (URL-encode special characters like `@` → `%40`).
+- Set `REDIS_URL=redis://localhost:6379`.
+- Set a strong random `JWT_SECRET` (64+ hex characters recommended).
+- Optionally set `GEMINI_API_KEY` (server-side only; deterministic fallbacks remain active if unset).
 
 Create `apps/frontend/.env`:
 ```env
@@ -104,122 +131,90 @@ npm run db:generate
 npm run db:migrate
 npm run db:seed
 ```
-To inspect migration status, run inside `apps/backend` so Prisma loads `apps/backend/.env`:
-- **PowerShell:**
-  ```powershell
-  Set-Location apps\backend; npx prisma migrate status
-  ```
-- **CMD:**
-  ```cmd
-  cd apps\backend && npx prisma migrate status
-  ```
+To check migration status, run from `apps/backend`:
+- **PowerShell:** `Set-Location apps\backend; npx prisma migrate status`
+- **CMD:** `cd apps\backend && npx prisma migrate status`
 
 ### 5. Run Development Servers
-Open two terminals at the repo root:
 ```powershell
 npm run dev:backend   # http://localhost:4000 (WS: ws://localhost:4000/ws)
-npm run dev:frontend  # http://localhost:5173 (falls back to 5174 if 5173 is busy)
+npm run dev:frontend  # http://localhost:5173 (falls back to 5174 if 5173 is in use)
 ```
 
-### Troubleshooting
-- **`Environment variable not found: DATABASE_URL`** — Ensure `.env` exists at `apps/backend/.env` (not only repo root) and run Prisma commands via root npm scripts (`npm run db:migrate`) or from inside `apps/backend`.
-- **`Error code: P1012: URL must start with postgresql://`** — Check for a doubled prefix (`DATABASE_URL=DATABASE_URL=postgresql://...`), surrounding quotes, or a UTF-8 BOM written by PowerShell 5.1 `Set-Content -Encoding UTF8`. Write UTF-8 without BOM.
-- **Database auth fails when password contains `@`, `#`, `:`, `/`** — URL-encode special characters in `DATABASE_URL` (e.g., `@` → `%40`).
-- **Port `5173` already in use** — Vite automatically switches to `5174`; backend development CORS allows any `http://localhost:<port>`.
-- **Redis unreachable** — Backend logs a warning and gracefully falls back to in-memory `EventBus` for single-instance mode.
-
 ---
 
-## Demo & Admin Accounts
+## Environment Variables
 
-| Role | Email | Notes |
+| Variable | Scope | Description |
 | --- | --- | --- |
-| Fan (seeded) | `fan@krikbuzz.live` | Password configured via `DEMO_FAN_PASSWORD` (default in `.env.example`: `KrikbuzzFan!2026`). |
-| Admin | Provisioned securely | Public signup **never** grants admin. Run `ADMIN_EMAIL=... ADMIN_PASSWORD=... npm run admin:bootstrap --workspace=apps/backend`. |
+| `NODE_ENV` | Backend | `development`, `test`, or `production` |
+| `PORT` / `HOST` | Backend | Server listen address (defaults `4000` / `0.0.0.0`) |
+| `DATABASE_URL` | Backend | PostgreSQL connection string (URL-encode password special chars) |
+| `REDIS_URL` | Backend | Optional Redis Pub/Sub URL (`redis://localhost:6379`) |
+| `JWT_SECRET` | Backend | Strong secret for JWT signing (prod rejects dev placeholder) |
+| `JWT_EXPIRES_IN` | Backend | Token lifetime (default `7d`) |
+| `CORS_ORIGINS` | Backend | Comma-separated exact allowed origins |
+| `SIMULATOR_ENABLED` | Backend | Toggle always-live `demo` simulator (`true` / `false`) |
+| `SIMULATOR_INTERVAL_MS` | Backend | Delivery interval in ms (default `2800`) |
+| `DEMO_FAN_EMAIL` / `DEMO_FAN_PASSWORD` | Backend | Seeded demo fan account credentials |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Backend | Optional admin bootstrap (never assigned via signup) |
+| `GEMINI_API_KEY` | Backend | Optional Google Gemini API key (never expose to frontend) |
+| `GEMINI_MODEL` | Backend | Default `gemini-3.5-flash-lite` |
+| `VITE_API_URL` | Frontend | Public backend API base URL |
+| `VITE_WS_URL` | Frontend | Public WebSocket endpoint URL |
 
 ---
 
-## Testing & Verification
+## Testing
 
 ```powershell
-# Unit & race-condition tests (backend + frontend)
+# Typecheck, production build, and unit/race tests
+npm run typecheck
+npm run build:frontend
 npm test
 
-# Full PostgreSQL + Supertest + WebSocket integration suite
-$env:RUN_INTEGRATION_TESTS="true"
-$env:DATABASE_URL="postgresql://krikbuzz:krikbuzz_dev_password@127.0.0.1:5433/krikbuzz_live?schema=public"
-npm run test:backend
-
-# 50-Client Simultaneous WebSocket Load & Replay Test
-npm run load-test
+# Isolated PostgreSQL + Supertest + WebSocket integration & 50-client load test
+# (Spins up ephemeral embedded Postgres — never mutates live Docker DB)
+Set-Location apps\backend
+npx tsx scripts/verify-e2e.ts
 ```
 
 ---
 
-## Official API Contract Summary
+## Security
 
-- `GET /api/health` → `{"status":"ok"}`
-- `POST /api/auth/signup` → `{"token":"...","user":{...}}`
-- `POST /api/auth/login` → `{"token":"...","user":{...}}`
-- `GET /api/matches`
-- `GET /api/matches/:id/balls?since=<seq>` → `{"balls":[...]}`
-- `WS /ws?matchId=<id>&since=<seq>` → ball events with `{"type":"ball","seq":<int>,...}`
-- `POST /api/matches/:id/predictions` (`0-5` | `6-10` | `11+`)
-- `GET /api/matches/:id/leaderboard`
-- `POST /api/matches/:id/chat` (5 msgs/10s; HTTP `422` moderated)
-- `POST /api/matches/:id/ask` → `{"answer":"..."}`
-- `POST /api/matches/:id/simulate` (admin only)
+See [docs/SECURITY.md](./docs/SECURITY.md) for full details.
 
-See [API.md](./API.md), [ARCHITECTURE.md](./ARCHITECTURE.md), [DATABASE.md](./DATABASE.md), and [WALKTHROUGH.md](./WALKTHROUGH.md) for complete documentation.
+### Dependency Remediation (`npm audit`)
+Controlled upgrades completed without `--force`:
+- `react-router-dom` `6.30.6` → **`7.18.8`** (resolved 1 high + 1 moderate prod advisory)
+- `zod` `3.25.76` → **`4.6.7`** (resolved 1 high prod advisory)
+- `vitest` `3.2.7` → **`4.1.12`** (resolved 2 critical + 1 moderate dev advisories)
+- `jsdom` `26.1.0` → **`29.1.1`** (resolved 1 high dev advisory)
 
----
-
-## Feature Completion Table
-
-| Requirement | Status | Evidence |
+| Metric | Before | After |
 | --- | --- | --- |
-| Auth & Roles (fan/admin, JWT, bcrypt) | Complete | `authService.ts`, `middleware/auth.ts`, `integration.test.ts` |
-| Normalized PostgreSQL Schema (15 models) | Complete | `prisma/schema.prisma`, `DATABASE.md` |
-| Cricket Scoring Engine (all delivery types) | Complete | `engine/cricketEngine.ts`, `cricketEngine.test.ts` |
-| Always-Live `demo` Simulator (DB lease lock) | Complete | `services/simulatorService.ts` |
-| Race-Free WebSocket Hub & Replay | Complete | `services/wsHub.ts`, `wsHub.test.ts`, `scripts/load-test.ts` |
-| Predictions & Leaderboard Tie-Breakers | Complete | `services/predictionService.ts`, `predictionService.test.ts` |
-| Fan Chat (5/10s + HTTP 422 moderation) | Complete | `services/chatService.ts`, `ai/moderation.ts` |
-| Gemini AI Commentary, Ask & Moderation | Complete | `services/ai/*`, `ai.test.ts` |
-| Responsive Broadcast Frontend + PWA | Complete | `apps/frontend/src/*` |
-| Bonus: Offline Snapshot, Wicket Alerts, AI Summary, Voice Ask, Redis Bus | Complete | `offlineCache.ts`, `sw.js`, `inningsSummary.ts`, `eventBus.ts` |
+| Critical | `2` (dev) | **`0`** |
+| High | `8` | **`4`** (CLI-only `prisma` → `@prisma/config` → `deepmerge-ts`/`effect`) |
+| Moderate | `2` | **`0`** |
+| Total | `12` | **`4`** |
+
+Accepted remaining exception: `prisma` CLI transitive advisories (`@prisma/config`, `deepmerge-ts`, `effect`) are retained intentionally while keeping `prisma` and `@prisma/client` aligned on `6.19.3` (not executed in the runtime Express query path).
 
 ---
 
-## AI Usage Log
+## Documentation Index
 
-- Google Gemini (`@google/genai`, configurable via `GEMINI_MODEL`, default `gemini-3.5-flash-lite`) powers:
-  - Async one-line ball-by-ball commentary (strictly grounded in ball payload).
-  - Ask the Match natural-language rephrasing over verified PostgreSQL facts (with numerical validation guard).
-  - Structured JSON chat moderation classifier.
-  - 3-bullet innings highlight summaries.
-- Deterministic fallbacks keep every feature functional if `GEMINI_API_KEY` is omitted, throttled, or experiencing an outage.
-
----
-
-## Known Limitations
-
-- Deployment URLs require external Vercel/Render/PostgreSQL credentials to publish publicly.
-- Single-instance in-memory chat rate limiting resets on server restart; for multi-instance production, move the sliding window counter into Redis sorted sets.
-- Current measured capacity is verified for 50 concurrent WebSocket clients; 100,000-user scaling requires the horizontal architecture detailed in [ARCHITECTURE.md](./ARCHITECTURE.md).
+- [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) — System design & diagrams
+- [docs/API.md](./docs/API.md) — Endpoint summary (full spec in [API.md](./API.md))
+- [docs/SECURITY.md](./docs/SECURITY.md) — Controls, admin provisioning & audit exceptions
+- [docs/TESTING.md](./docs/TESTING.md) — Unit, isolated DB integration & 50-client load tests
+- [docs/DEPLOYMENT.md](./docs/DEPLOYMENT.md) — Production hosting, migrations, monitoring & tiers
+- [DATABASE.md](./DATABASE.md) — 15-model PostgreSQL schema & transactions
+- [WALKTHROUGH.md](./WALKTHROUGH.md) — 20-minute technical walkthrough guide
 
 ---
 
-## Measured Verification Results (Local Embedded PostgreSQL)
+## License
 
-- **Backend unit + race-condition tests:** 14 passed, 0 failed (`cricketEngine.test.ts`, `wsHub.test.ts`, `ai.test.ts`, `predictionService.test.ts`)
-- **Frontend component tests:** 2 passed, 0 failed (`App.test.tsx`)
-- **Full PostgreSQL + Supertest + WS integration tests:** 7 passed, 0 failed (`integration.test.ts`, 846ms)
-- **50-client simultaneous WebSocket load & reconnect replay test (Live Docker PostgreSQL 16 + Redis 7 Pub/Sub + Gemini)** (`ws://localhost:4000/ws`):
-  - Connected: `50 / 50` in `145 ms`
-  - Sequence span observed: `1..32` (32 unique balls)
-  - Reconnected mid-stream clients tested: `5`
-  - Missing events: `0` | Duplicates: `0` | Ordering violations: `0` | Errors: `0`
-  - Live delivery latency: avg `45 ms`, p95 `240 ms`, max `241 ms`
-- **Legacy local embedded PostgreSQL 50-client benchmark** (`scripts/verify-e2e.ts`):
-  - Connected: `50 / 50` in `123 ms` | Sequence span: `1..26` | 0 missing / 0 duplicates / 0 ordering violations | avg `12 ms`, p95 `18 ms`, max `19 ms`
+No open-source license has been declared yet for this repository. All rights reserved by the author unless a license file is added.
