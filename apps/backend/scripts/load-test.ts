@@ -103,12 +103,16 @@ async function runLoadTest() {
   setTimeout(() => {
     for (let i = 0; i < Math.min(5, CLIENT_COUNT); i++) {
       const m = metrics[i];
-      const lastSeq = m.receivedSeqs[m.receivedSeqs.length - 1] ?? SINCE_SEQ;
-      sockets[i]?.close();
-      setTimeout(() => {
-        m.reconnectedOnce = true;
-        void connectClient(m, lastSeq);
-      }, 3200);
+      const oldWs = sockets[i];
+      if (!oldWs) continue;
+      oldWs.once("close", () => {
+        const lastSeq = m.receivedSeqs[m.receivedSeqs.length - 1] ?? SINCE_SEQ;
+        setTimeout(() => {
+          m.reconnectedOnce = true;
+          void connectClient(m, lastSeq);
+        }, 2600);
+      });
+      oldWs.close();
     }
   }, Math.floor(DURATION_MS / 3));
 

@@ -13,10 +13,8 @@ test-results/
 
 # Environment & Secrets
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 *.pem
 *.key
 
@@ -30,6 +28,9 @@ Thumbs.db
 .vscode/settings.json
 .idea/
 
-# Embedded test DB runtime data
+# Embedded test DB runtime data & local dumps
 .pgdata/
+.pgdata-verify/
+*.sql.dump
+*.bak
 tmp/

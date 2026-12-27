@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -29,7 +29,6 @@ import { MatchInfoCard } from "../components/match/MatchInfoCard";
 import { CommentaryFeed } from "../components/match/CommentaryFeed";
 import { ScorecardTable } from "../components/match/ScorecardTable";
 import { SquadsPanel } from "../components/match/SquadsPanel";
-import { MatchCharts } from "../components/match/MatchCharts";
 import { PredictionPanel } from "../components/predictions/PredictionPanel";
 import { LeaderboardTable } from "../components/predictions/LeaderboardTable";
 import { ChatPanel } from "../components/chat/ChatPanel";
@@ -37,6 +36,11 @@ import { AskMatchPanel } from "../components/ai/AskMatchPanel";
 import { InningsSummaryCard } from "../components/ai/InningsSummaryCard";
 import { Button, ErrorState, Skeleton } from "../components/ui/Primitives";
 import { ConfirmDialog } from "../components/ui/ConfirmDialog";
+
+// Lazy-load Recharts bundle so Opening Live Match / Overview stays fast on mobile
+const MatchCharts = lazy(() =>
+  import("../components/match/MatchCharts").then((m) => ({ default: m.MatchCharts }))
+);
 
 const TABS = [
   { id: "overview", label: "Overview", icon: Radio },
@@ -302,7 +306,11 @@ export function MatchCentrePage({
         {tab === "scorecard" && shownInnings && <ScorecardTable innings={shownInnings} />}
         {tab === "commentary" && <CommentaryFeed balls={scorecard.recentBalls} />}
         {tab === "squads" && <SquadsPanel scorecard={scorecard} />}
-        {tab === "stats" && shownInnings && <MatchCharts innings={shownInnings} />}
+        {tab === "stats" && shownInnings && (
+          <Suspense fallback={<Skeleton className="h-72 w-full" />}>
+            <MatchCharts innings={shownInnings} />
+          </Suspense>
+        )}
         {tab === "predict" && <PredictionPanel scorecard={scorecard} />}
         {tab === "leaderboard" && <LeaderboardTable matchId={matchId} />}
         {tab === "chat" && (

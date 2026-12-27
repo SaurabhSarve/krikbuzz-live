@@ -14,6 +14,8 @@ const DB_URL = `postgresql://krikbuzz:krikbuzz_dev_password@127.0.0.1:${PG_PORT}
 const baseEnv = {
   ...process.env,
   DATABASE_URL: DB_URL,
+  REDIS_URL: "",
+  GEMINI_API_KEY: "",
   NODE_ENV: "test",
   PORT: String(API_PORT),
   JWT_SECRET: "e2e-verification-secret-key-minimum-32-chars",
