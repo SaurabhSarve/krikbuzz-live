@@ -46,12 +46,16 @@ export function useLiveMatch(matchId: string) {
     }
   };
 
+  // Reset transient match UI state when navigating between matches
   useEffect(() => {
-    const initialSeq = query.data?.lastSeq ?? 0;
-    if (wsClientRef.current) {
-      wsClientRef.current.updateKnownSeq(initialSeq);
-      return;
-    }
+    setLastBallPulse(null);
+    setLiveChatMessages([]);
+    setOfflineSnapshotAt(null);
+  }, [matchId]);
+
+  // Keep a SINGLE persistent WebSocket connection per matchId (zero reconnect churn per ball!)
+  useEffect(() => {
+    const initialSeq = queryClient.getQueryData<MatchScorecard>(["match", matchId])?.lastSeq ?? 0;
 
     const client = new MatchWebSocketClient(matchId, initialSeq, {
       onStatusChange: (status) => setWsState(status),
@@ -98,7 +102,14 @@ export function useLiveMatch(matchId: string) {
       client.stop();
       wsClientRef.current = null;
     };
-  }, [matchId, queryClient, query.data?.lastSeq]);
+  }, [matchId, queryClient]);
+
+  // Advance client's deduplication watermark whenever HTTP scorecard reports a newer seq
+  useEffect(() => {
+    if (typeof query.data?.lastSeq === "number") {
+      wsClientRef.current?.updateKnownSeq(query.data.lastSeq);
+    }
+  }, [query.data?.lastSeq]);
 
   return {
     scorecard: query.data,

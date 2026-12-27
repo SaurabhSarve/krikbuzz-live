@@ -1,10 +1,11 @@
-import { useState } from "react";
-import { useParams, useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import clsx from "clsx";
 import {
   Activity,
+  ArrowLeft,
   BarChart3,
   FileText,
   MessageSquare,
@@ -71,6 +72,13 @@ export function MatchCentrePage({
   );
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
   const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
+
+  // Sync active tab when navigating directly between /predictions, /leaderboard, /fan-zone, /ask
+  useEffect(() => {
+    if (defaultTab) {
+      setTab(defaultTab);
+    }
+  }, [defaultTab]);
 
   const { user } = useAuth();
   const { showToast } = useToast();
@@ -147,6 +155,17 @@ export function MatchCentrePage({
 
   return (
     <div className="space-y-5">
+      {/* Clear Back Navigation for Mobile & First-Time Users */}
+      {!fixedMatchId && (
+        <Link
+          to="/matches"
+          className="kb-focus inline-flex min-h-[36px] items-center gap-1.5 rounded-lg px-1 text-xs font-semibold text-slate-400 transition-colors hover:text-white"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          Back to Matches
+        </Link>
+      )}
+
       {/* Broadcast Scoreboard Hero */}
       <Scoreboard
         scorecard={scorecard}
@@ -265,8 +284,12 @@ export function MatchCentrePage({
         {tab === "overview" && (
           <div className="grid gap-5 lg:grid-cols-12">
             <div className="space-y-5 lg:col-span-8">
-              {shownInnings && <BatterBowlerCards innings={shownInnings} />}
-              <InningsSummaryCard matchId={matchId} />
+              {scorecard.status !== "SCHEDULED" && shownInnings && (
+                <BatterBowlerCards innings={shownInnings} />
+              )}
+              {scorecard.status !== "SCHEDULED" && (
+                <InningsSummaryCard matchId={matchId} />
+              )}
               <CommentaryFeed balls={scorecard.recentBalls.slice(0, 12)} />
             </div>
             <div className="space-y-5 lg:col-span-4">

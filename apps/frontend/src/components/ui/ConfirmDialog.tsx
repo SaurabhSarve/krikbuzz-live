@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { Button } from "./Primitives";
@@ -21,6 +22,25 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const closeBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    closeBtnRef.current?.focus();
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKeyDown);
+
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
+
   return (
     <AnimatePresence>
       {open && (
@@ -29,6 +49,7 @@ export function ConfirmDialog({
           role="dialog"
           aria-modal="true"
           aria-labelledby="confirm-dialog-title"
+          aria-describedby="confirm-dialog-desc"
         >
           <motion.div
             initial={{ opacity: 0 }}
@@ -49,6 +70,7 @@ export function ConfirmDialog({
                 {title}
               </h3>
               <button
+                ref={closeBtnRef}
                 type="button"
                 onClick={onClose}
                 aria-label="Close dialog"
@@ -57,7 +79,9 @@ export function ConfirmDialog({
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-slate-400">{description}</p>
+            <p id="confirm-dialog-desc" className="mt-2 text-sm leading-relaxed text-slate-400">
+              {description}
+            </p>
             <div className="mt-6 flex justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={onClose}>
                 {cancelLabel}

@@ -6,6 +6,7 @@ import { getChatHistory, postChatMessage } from "../services/chatService.js";
 import { answerMatchQuestion } from "../services/ai/askMatch.js";
 import { generateInningsSummary } from "../services/ai/inningsSummary.js";
 import { optionalAuth, requireAuth } from "../middleware/auth.js";
+import { aiLimiter } from "../middleware/security.js";
 import { AppError } from "../middleware/errorHandler.js";
 
 export const matchesRouter = Router();
@@ -118,7 +119,7 @@ matchesRouter.post("/:id/chat", requireAuth, async (req, res, next) => {
 });
 
 // Official contract: POST /api/matches/:id/ask -> {"answer":"..."}
-matchesRouter.post("/:id/ask", optionalAuth, async (req, res, next) => {
+matchesRouter.post("/:id/ask", aiLimiter, optionalAuth, async (req, res, next) => {
   try {
     const parsed = askSchema.parse(req.body);
     const result = await answerMatchQuestion(req.params.id, parsed.question, req.user?.userId);

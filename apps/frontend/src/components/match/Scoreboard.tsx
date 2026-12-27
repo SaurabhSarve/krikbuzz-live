@@ -76,7 +76,52 @@ export function Scoreboard({
       </div>
 
       {/* Broadcast Score Hero */}
-      {activeInnings && (
+      {scorecard.status === "SCHEDULED" ? (
+        <div className="mt-5 rounded-2xl border border-cyan-500/20 bg-navy-950/75 p-5 sm:p-6">
+          <div className="grid gap-4 sm:grid-cols-3 sm:items-center">
+            <div className="flex items-center gap-3">
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold text-navy-950"
+                style={{ backgroundColor: scorecard.homeTeam.primaryColor }}
+              >
+                {scorecard.homeTeam.logoText}
+              </div>
+              <div className="min-w-0">
+                <div className="truncate font-display text-lg font-extrabold text-white">
+                  {scorecard.homeTeam.name}
+                </div>
+                <div className="text-xs text-slate-400">{scorecard.homeTeam.shortName}</div>
+              </div>
+            </div>
+
+            <div className="text-center">
+              <span className="inline-flex rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-cyan-400">
+                Match Yet To Start
+              </span>
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                {scorecard.tossWinnerName && scorecard.tossDecision
+                  ? `${scorecard.tossWinnerName} chose to ${scorecard.tossDecision.toLowerCase()}`
+                  : "Live scoring will begin on the first ball"}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-3 sm:justify-end">
+              <div className="min-w-0 sm:text-right">
+                <div className="truncate font-display text-lg font-extrabold text-white">
+                  {scorecard.awayTeam.name}
+                </div>
+                <div className="text-xs text-slate-400">{scorecard.awayTeam.shortName}</div>
+              </div>
+              <div
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl font-display text-sm font-extrabold text-navy-950"
+                style={{ backgroundColor: scorecard.awayTeam.primaryColor }}
+              >
+                {scorecard.awayTeam.logoText}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : activeInnings ? (
         <div className="mt-5 grid gap-5 lg:grid-cols-12 lg:items-end">
           {/* Primary Batting Team & Big Score */}
           <div className="lg:col-span-7">
@@ -197,7 +242,7 @@ export function Scoreboard({
             </div>
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Celebratory Last-Ball Callout (Only on Four, Six, or Wicket) */}
       <AnimatePresence mode="wait">
