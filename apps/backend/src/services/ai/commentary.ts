@@ -25,6 +25,39 @@ export interface CommentaryBallContext {
   battingTeamShort: string;
 }
 
+// Conservative defaults to stay comfortably inside Gemini free-tier RPM/RPD limits
+// while keeping headroom for interactive Ask AI & Innings Summary calls.
+export const MIN_COMMENTARY_INTERVAL_MS = 12_000;
+const MAX_CACHE_ENTRIES = 500;
+
+const commentaryCache = new Map<
+  string,
+  { text: string; source: "gemini" | "fallback"; model: string | null }
+>();
+let lastAiCommentaryAt = 0;
+
+export function resetCommentaryAIState(): void {
+  commentaryCache.clear();
+  lastAiCommentaryAt = 0;
+}
+
+/**
+ * Only send high-signal cricket moments to Gemini so routine dots/singles
+ * never burn free-tier API quota.
+ */
+export function isPriorityCommentaryEvent(ctx: CommentaryBallContext): boolean {
+  if (ctx.isWicket) return true;
+  if (ctx.isBoundarySix || ctx.isBoundaryFour) return true;
+  // End of over (e.g. "0.6", "1.6", "5.6")
+  if (ctx.overLabel.endsWith(".6")) return true;
+  // Major team score milestones crossed on this delivery
+  const prevScore = ctx.scoreAfterRuns - ctx.runsTotal;
+  for (const milestone of [50, 100, 150, 200]) {
+    if (prevScore < milestone && ctx.scoreAfterRuns >= milestone) return true;
+  }
+  return false;
+}
+
 /**
  * Deterministic, fact-faithful fallback commentary.
  * Uses ONLY the supplied ball context so it never hallucinates events.
@@ -65,16 +98,46 @@ export function buildFallbackCommentary(ctx: CommentaryBallContext): string {
   return `${ctx.overLabel} — ${ctx.runsBat} runs! ${ctx.strikerName} works ${ctx.bowlerName} into the gap. ${score}.`;
 }
 
+function storeCachedCommentary(
+  cacheKey: string,
+  value: { text: string; source: "gemini" | "fallback"; model: string | null }
+): void {
+  if (commentaryCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = commentaryCache.keys().next().value;
+    if (oldestKey) commentaryCache.delete(oldestKey);
+  }
+  commentaryCache.set(cacheKey, value);
+}
+
 /**
  * Generates ONE line of ball commentary strictly grounded in ball context.
+ * Uses event prioritization, interval throttling, and stable event caching.
  */
 export async function generateBallCommentary(
-  ctx: CommentaryBallContext
+  ctx: CommentaryBallContext,
+  options: { now?: number; minIntervalMs?: number } = {}
 ): Promise<{ text: string; source: "gemini" | "fallback"; model: string | null }> {
+  const cacheKey = `${ctx.matchId}:${ctx.ballId}`;
+  const cached = commentaryCache.get(cacheKey);
+  if (cached) return cached;
+
+  const fallback = { text: buildFallbackCommentary(ctx), source: "fallback" as const, model: null };
   const provider = getAIProvider();
-  if (!provider.isConfigured()) {
-    return { text: buildFallbackCommentary(ctx), source: "fallback", model: null };
+  const now = options.now ?? Date.now();
+  const minIntervalMs = options.minIntervalMs ?? MIN_COMMENTARY_INTERVAL_MS;
+
+  // Non-priority deliveries, unconfigured AI, or throttled intervals stay deterministic.
+  if (!provider.isConfigured() || !isPriorityCommentaryEvent(ctx)) {
+    storeCachedCommentary(cacheKey, fallback);
+    return fallback;
   }
+
+  if (lastAiCommentaryAt > 0 && now - lastAiCommentaryAt < minIntervalMs) {
+    storeCachedCommentary(cacheKey, fallback);
+    return fallback;
+  }
+
+  lastAiCommentaryAt = now;
 
   const prompt = [
     "Write EXACTLY one crisp, broadcast-style cricket commentary sentence (max 22 words).",
@@ -98,16 +161,18 @@ export async function generateBallCommentary(
   });
 
   if (!aiText) {
-    return { text: buildFallbackCommentary(ctx), source: "fallback", model: null };
+    storeCachedCommentary(cacheKey, fallback);
+    return fallback;
   }
 
   // Ensure strictly single line and bounded length
   const singleLine = aiText.replace(/\s+/g, " ").replace(/^["']|["']$/g, "").trim().slice(0, 220);
-  return {
-    text: singleLine || buildFallbackCommentary(ctx),
-    source: "gemini",
-    model: getActiveModelName(),
-  };
+  const result = singleLine
+    ? { text: singleLine, source: "gemini" as const, model: getActiveModelName() }
+    : fallback;
+
+  storeCachedCommentary(cacheKey, result);
+  return result;
 }
 
 /**

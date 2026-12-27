@@ -882,6 +882,8 @@ export async function restartDemoCycle(matchId: string): Promise<void> {
         status: "LIVE",
         currentInnings: 1,
         targetRuns: null,
+        tossWinnerId: battingFirst.id,
+        tossDecision: "BAT",
         winnerTeamId: null,
         resultText: null,
         cycleNumber: nextCycle,

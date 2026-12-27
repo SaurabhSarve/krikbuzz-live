@@ -118,6 +118,9 @@ export function Scoreboard({
               </div>
 
               <div className="text-center">
+                <h1 className="sr-only">
+                  {scorecard.homeTeam.name} vs {scorecard.awayTeam.name}
+                </h1>
                 <span className="inline-flex rounded-full border border-cyan-500/35 bg-cyan-500/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-cyan-400">
                   Match Yet To Start
                 </span>
@@ -128,7 +131,7 @@ export function Scoreboard({
                 </p>
               </div>
 
-              <div className="flex items-center gap-3 sm:justify-end">
+              <div className="flex flex-row-reverse items-center justify-end gap-3 sm:flex-row">
                 <div className="min-w-0 sm:text-right">
                   <div className="truncate font-display text-lg font-extrabold text-white">
                     {scorecard.awayTeam.name}

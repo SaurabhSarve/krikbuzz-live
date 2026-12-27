@@ -23,7 +23,7 @@ export function MatchCharts({ innings }: { innings: InningsScorecard }) {
   return (
     <div className="grid gap-5 lg:grid-cols-2">
       {/* Runs per Over Manhattan */}
-      <div className="kb-card p-5">
+      <div className="kb-card overflow-hidden p-5">
         <div className="mb-4">
           <h3 className="text-sm font-bold text-white">Runs Per Over</h3>
           <p className="text-xs text-slate-400">
@@ -40,13 +40,19 @@ export function MatchCharts({ innings }: { innings: InningsScorecard }) {
                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                 tickFormatter={(v) => `Ov ${v}`}
               />
-              <YAxis stroke="#64748b" tick={{ fill: "#94a3b8", fontSize: 11 }} />
+              <YAxis
+                allowDecimals={false}
+                stroke="#64748b"
+                tick={{ fill: "#94a3b8", fontSize: 11 }}
+              />
               <Tooltip
+                cursor={{ fill: "rgba(255,255,255,0.06)" }}
                 contentStyle={{
                   backgroundColor: "#0b1220",
                   border: "1px solid #334155",
                   borderRadius: "12px",
                   fontSize: "12px",
+                  color: "#f8fafc",
                 }}
               />
               <Bar dataKey="runs" fill="#10b981" radius={[6, 6, 0, 0]} name="Runs" />
@@ -56,7 +62,7 @@ export function MatchCharts({ innings }: { innings: InningsScorecard }) {
       </div>
 
       {/* Cumulative Worm */}
-      <div className="kb-card p-5">
+      <div className="kb-card overflow-hidden p-5">
         <div className="mb-4">
           <h3 className="text-sm font-bold text-white">Cumulative Score Worm</h3>
           <p className="text-xs text-slate-400">
@@ -73,13 +79,19 @@ export function MatchCharts({ innings }: { innings: InningsScorecard }) {
                 tick={{ fill: "#94a3b8", fontSize: 11 }}
                 tickFormatter={(v) => `Ov ${v}`}
               />
-              <YAxis stroke="#64748b" tick={{ fill: "#94a3b8", fontSize: 11 }} />
+              <YAxis
+                allowDecimals={false}
+                stroke="#64748b"
+                tick={{ fill: "#94a3b8", fontSize: 11 }}
+              />
               <Tooltip
+                cursor={{ stroke: "#38bdf8", strokeDasharray: "3 3", strokeOpacity: 0.5 }}
                 contentStyle={{
                   backgroundColor: "#0b1220",
                   border: "1px solid #334155",
                   borderRadius: "12px",
                   fontSize: "12px",
+                  color: "#f8fafc",
                 }}
               />
               <Line

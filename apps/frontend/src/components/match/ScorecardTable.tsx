@@ -1,7 +1,38 @@
 import clsx from "clsx";
+import { CalendarClock } from "lucide-react";
 import type { InningsScorecard } from "../../lib/types";
 
-export function ScorecardTable({ innings }: { innings: InningsScorecard }) {
+export function ScorecardTable({
+  innings,
+  matchStatus,
+  tossSummary,
+}: {
+  innings: InningsScorecard;
+  matchStatus?: string;
+  tossSummary?: string | null;
+}) {
+  if (matchStatus === "SCHEDULED") {
+    return (
+      <div className="kb-card p-6 sm:p-8 text-center">
+        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-400">
+          <CalendarClock className="h-5 w-5" aria-hidden="true" />
+        </div>
+        <div className="mt-4 inline-flex items-center rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-cyan-300">
+          Match Scheduled · Not Started
+        </div>
+        <h3 className="mt-3 font-display text-lg font-extrabold text-white">
+          {innings.battingTeam.name} vs {innings.bowlingTeam.name}
+        </h3>
+        {tossSummary && (
+          <p className="mt-1.5 text-xs font-medium text-slate-300">{tossSummary}</p>
+        )}
+        <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-slate-400">
+          Full batting, bowling, extras, and fall-of-wickets statistics will populate automatically once the first delivery is bowled.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-5">
       {/* Batting Card */}

@@ -41,15 +41,61 @@ function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
   });
 }
 
+function classifyProviderError(err: unknown): {
+  statusCode: number | null;
+  errorCategory: string;
+  retryable: boolean;
+} {
+  const anyErr = err as { status?: number; code?: number; message?: string } | null;
+  const msg = String(anyErr?.message ?? err ?? "");
+
+  let statusCode: number | null =
+    typeof anyErr?.status === "number"
+      ? anyErr.status
+      : typeof anyErr?.code === "number"
+      ? anyErr.code
+      : null;
+
+  if (!statusCode) {
+    const match = msg.match(/\b(400|401|403|404|429|500|502|503|504)\b/);
+    if (match) statusCode = Number(match[1]);
+  }
+
+  if (/timed out/i.test(msg)) {
+    return { statusCode: null, errorCategory: "TIMEOUT", retryable: true };
+  }
+  if (statusCode === 429 || /RESOURCE_EXHAUSTED|quota|rate.?limit/i.test(msg)) {
+    return { statusCode: statusCode ?? 429, errorCategory: "QUOTA_OR_RATE_LIMIT", retryable: false };
+  }
+  if (statusCode === 401 || statusCode === 403 || /PERMISSION_DENIED|API_KEY_INVALID/i.test(msg)) {
+    return { statusCode: statusCode ?? 403, errorCategory: "AUTH_OR_PERMISSION", retryable: false };
+  }
+  if (statusCode === 404 || /NOT_FOUND/i.test(msg)) {
+    return { statusCode: 404, errorCategory: "MODEL_NOT_FOUND", retryable: false };
+  }
+  if (statusCode === 400 || /INVALID_ARGUMENT/i.test(msg)) {
+    return { statusCode: 400, errorCategory: "INVALID_REQUEST", retryable: false };
+  }
+  if (statusCode && statusCode >= 500) {
+    return { statusCode, errorCategory: "PROVIDER_SERVER_ERROR", retryable: true };
+  }
+  return { statusCode, errorCategory: "UNKNOWN_ERROR", retryable: false };
+}
+
 /**
- * Google Gemini provider using the official @google/genai SDK with
- * timeout enforcement, bounded retries, and safe failure isolation.
+ * Google Gemini provider using the official @google/genai SDK with:
+ * - timeout enforcement & safe failure isolation
+ * - structured non-secret error logging (status code, category, duration)
+ * - fail-fast behavior on 429 quota / 400 / 403 / 404 errors (no retry storms)
+ * - temporary 60s circuit-breaker cooldown after HTTP 429 responses
  */
 export class GeminiProvider implements AIProvider {
   public readonly name = "gemini";
   private client: GoogleGenAI | null = null;
   private lastCallTimestamp = 0;
-  private minGapMs = 150;
+  private minGapMs = 1500;
+  private quotaCooldownUntil = 0;
+  private readonly quotaCooldownMs = 60_000;
 
   constructor(private readonly apiKey: string, private readonly model: string) {
     if (this.apiKey) {
@@ -64,8 +110,18 @@ export class GeminiProvider implements AIProvider {
   public async generateText(options: GenerateTextOptions): Promise<string | null> {
     if (!this.client) return null;
 
-    // Simple spacing throttle to prevent bursting free/low-tier quotas
     const now = Date.now();
+    if (now < this.quotaCooldownUntil) {
+      logger.debug("Gemini skipped during 429 quota cooldown", {
+        provider: this.name,
+        model: this.model,
+        cooldownRemainingMs: this.quotaCooldownUntil - now,
+        fallbackUsed: true,
+      });
+      return null;
+    }
+
+    // Spacing throttle to avoid bursting free-tier RPM limits
     const waitMs = this.minGapMs - (now - this.lastCallTimestamp);
     if (waitMs > 0) {
       await new Promise((r) => setTimeout(r, waitMs));
@@ -73,9 +129,10 @@ export class GeminiProvider implements AIProvider {
     this.lastCallTimestamp = Date.now();
 
     const timeoutMs = options.timeoutMs ?? env.GEMINI_TIMEOUT_MS;
-    const maxRetries = env.GEMINI_MAX_RETRIES;
+    const maxRetries = Math.min(env.GEMINI_MAX_RETRIES, 1);
 
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      const attemptStart = Date.now();
       try {
         const response = await withTimeout(
           this.client.models.generateContent({
@@ -92,18 +149,36 @@ export class GeminiProvider implements AIProvider {
         );
 
         const text = response.text?.trim();
-        if (text) return text;
+        if (text) {
+          logger.debug("Gemini generation succeeded", {
+            provider: this.name,
+            model: this.model,
+            durationMs: Date.now() - attemptStart,
+            attempt: attempt + 1,
+            fallbackUsed: false,
+          });
+          return text;
+        }
         return null;
       } catch (err) {
-        const isLast = attempt === maxRetries;
-        logger.warn("Gemini generation attempt failed", {
-          attempt: attempt + 1,
-          maxRetries: maxRetries + 1,
+        const classified = classifyProviderError(err);
+        if (classified.errorCategory === "QUOTA_OR_RATE_LIMIT") {
+          this.quotaCooldownUntil = Date.now() + this.quotaCooldownMs;
+        }
+        const canRetry = classified.retryable && attempt < maxRetries;
+        logger.warn("Gemini generation failed", {
+          provider: this.name,
           model: this.model,
-          error: err instanceof Error ? err.message : String(err),
+          statusCode: classified.statusCode,
+          errorCategory: classified.errorCategory,
+          durationMs: Date.now() - attemptStart,
+          attempt: attempt + 1,
+          maxAttempts: maxRetries + 1,
+          retrying: canRetry,
+          fallbackUsed: !canRetry,
         });
-        if (isLast) return null;
-        await new Promise((r) => setTimeout(r, 250 * (attempt + 1)));
+        if (!canRetry) return null;
+        await new Promise((r) => setTimeout(r, 300 * (attempt + 1)));
       }
     }
 

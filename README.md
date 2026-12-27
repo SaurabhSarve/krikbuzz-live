@@ -6,6 +6,21 @@ A real-time, full-stack cricket match centre built with **React 18 + TypeScript*
 
 ---
 
+## Live Production Deployment (₹0 Free-Tier Stack)
+
+| Resource | URL / Endpoint |
+| --- | --- |
+| **Live Web App (Vercel Hobby)** | https://krikbuzz-live-flame-ten.vercel.app/ |
+| **Backend API (Render Free)** | https://krikbuzz-live-api-f4sv.onrender.com/ |
+| **Health Check** | https://krikbuzz-live-api-f4sv.onrender.com/api/health |
+| **Always-Live Demo Match** | https://krikbuzz-live-api-f4sv.onrender.com/api/matches/demo |
+| **WebSocket Stream** | `wss://krikbuzz-live-api-f4sv.onrender.com/ws?matchId=demo&since=0` |
+
+> **Cold-start & free-tier note:** The backend runs on **Render Free Web Service** (paired with **Neon Free PostgreSQL**, **Upstash Free Redis**, and **Google Gemini Free Tier**). After 15 minutes of inactivity, Render sleeps the backend; the first request after idle takes ~**45–60 seconds** to wake cleanly.  
+> **AI quota conservation:** Live commentary calls Gemini selectively for priority events (wickets, boundaries, end of over, milestones) with caching, throttling, and a 60s `429` circuit-breaker cooldown so routine deliveries never exhaust free-tier RPM/RPD quotas. When Gemini is rate-limited or unavailable, deterministic fact-faithful fallbacks keep every feature working with truthful `provider`/`source` metadata.
+
+---
+
 ## Demo Video
 
 - **Script & Recording Guide:** [docs/SHOWCASE_SCRIPT.md](./docs/SHOWCASE_SCRIPT.md)

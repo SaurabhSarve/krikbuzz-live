@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -122,10 +122,35 @@ export function MatchCentrePage({
     },
   });
 
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    const activeEl = tabRefs.current[tab];
+    if (activeEl && typeof activeEl.scrollIntoView === "function") {
+      activeEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
+    }
+  }, [tab]);
+
   const handleTabChange = (next: TabId) => {
     setTab(next);
     if (!fixedMatchId) {
       setSearchParams({ tab: next }, { replace: true });
+    }
+  };
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const idx = TABS.findIndex((t) => t.id === tab);
+    if (idx === -1) return;
+    let nextIdx = -1;
+    if (e.key === "ArrowRight") nextIdx = (idx + 1) % TABS.length;
+    else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + TABS.length) % TABS.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = TABS.length - 1;
+    if (nextIdx >= 0) {
+      e.preventDefault();
+      const nextTab = TABS[nextIdx].id;
+      handleTabChange(nextTab);
+      tabRefs.current[nextTab]?.focus();
     }
   };
 
@@ -225,6 +250,7 @@ export function MatchCentrePage({
       <div
         role="tablist"
         aria-label="Match sections"
+        onKeyDown={handleTabKeyDown}
         className="flex gap-1 overflow-x-auto no-scrollbar rounded-2xl border border-white/[0.08] bg-navy-900 p-1.5"
       >
         {TABS.map((t) => {
@@ -232,9 +258,15 @@ export function MatchCentrePage({
           return (
             <button
               key={t.id}
+              ref={(el) => {
+                tabRefs.current[t.id] = el;
+              }}
+              id={`tab-${t.id}`}
               role="tab"
               type="button"
+              tabIndex={isActive ? 0 : -1}
               aria-selected={isActive}
+              aria-controls={`panel-${t.id}`}
               onClick={() => handleTabChange(t.id)}
               className={clsx(
                 "kb-focus relative flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors",
@@ -281,9 +313,14 @@ export function MatchCentrePage({
       {/* Tab Body */}
       <motion.div
         key={tab}
+        id={`panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`tab-${tab}`}
+        tabIndex={0}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18 }}
+        className="kb-focus rounded-2xl"
       >
         {tab === "overview" && (
           <div className="grid gap-5 lg:grid-cols-12">
@@ -303,7 +340,17 @@ export function MatchCentrePage({
           </div>
         )}
 
-        {tab === "scorecard" && shownInnings && <ScorecardTable innings={shownInnings} />}
+        {tab === "scorecard" && shownInnings && (
+          <ScorecardTable
+            innings={shownInnings}
+            matchStatus={scorecard.status}
+            tossSummary={
+              scorecard.tossWinnerName && scorecard.tossDecision
+                ? `${scorecard.tossWinnerName} chose to ${scorecard.tossDecision.toLowerCase()}`
+                : null
+            }
+          />
+        )}
         {tab === "commentary" && <CommentaryFeed balls={scorecard.recentBalls} />}
         {tab === "squads" && <SquadsPanel scorecard={scorecard} />}
         {tab === "stats" && shownInnings && (
