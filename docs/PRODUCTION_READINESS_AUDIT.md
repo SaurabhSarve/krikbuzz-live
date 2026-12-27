@@ -197,3 +197,36 @@ A single controlled probe against `gemini-3.5-flash-lite` returned:
 
 ### 6. Updated Submission Readiness Verdict
 **READY FOR SUBMISSION** (pending push/deploy of Phase 2 commit and post-reset check of live Gemini response quota).
+
+---
+
+## K. Live Production Deployment Verification — Commit `78a48aa` (2026-12-27)
+
+- **Commit Pushed:** `78a48aa` (`01109f1..78a48aa` → `origin/main`, normal push, zero force-push, `ZERO_SECRET_HITS`).
+- **Pre-existing unrelated files untouched:** `docs/DEPLOYMENT.md`, `docs/FINAL_RELEASE_REPORT.md`, and deleted `docs/showcase/{index.html,recording-report.md,video-metadata.txt}`.
+
+### Deployment Status
+| Service | URL | Status | Live Evidence of Commit `78a48aa` |
+| --- | --- | --- | --- |
+| **Vercel Frontend** | `https://krikbuzz-live-flame-ten.vercel.app/` | **LIVE (PASS)** | Chunks updated from `index-lAzoK6oN.js` / `MatchCentrePage-BHURiNK3.js` → **`index-CIVuQnOH.js`** / **`MatchCentrePage-BE1xHK4K.js`**; bundle contains `"Match Scheduled"`, `"tabpanel"`, `"safe-area-inset-bottom"`, and `sr-only` `<h1>` (`hasSrOnlyH1: true`) |
+| **Render Backend** | `https://krikbuzz-live-api-f4sv.onrender.com` | **LIVE (PASS)** | Even Cycle #6 shows rotated **`tossWinner: "Bengaluru Blazers"`** matching **`batFirst: "BLR"`**; `/api/matches/demo/summary` latency dropped from `1102–1230 ms` → **`342 ms` / `220 ms`** (cache & `429` cooldown live) |
+
+### Post-Deploy Production Verification Matrix
+| Check | Result | Actual Observed Output |
+| --- | --- | --- |
+| `GET /api/health` | **PASS** | `200` `{"status":"ok"}` (`567 ms`) |
+| `GET /api/health/details` | **PASS** | `200`, `database: "ok"`, `redis: "ok"`, `demoLastSeq: 403`, `websocket.totalClients: 4`, `simulator.running: true`, `ai.provider: "gemini"` |
+| `GET /api/matches` | **PASS** | `200`, `demo` (`LIVE`, Cycle #6, `lastSeq: 404`, `tossWinner: "Bengaluru Blazers"`, `batFirst: "BLR"`) & `che-vs-del` (`SCHEDULED`, `tossWinner: "Chennai Chargers"`, `batFirst: "DEL"`) |
+| `CORS` | **PASS** | Vercel origin echoed in `Access-Control-Allow-Origin`; `https://evil.example.com` → `null` |
+| `WSS` (`wss://.../ws`) | **PASS** | `ballCount: 7` (`4` replayed + `3` live, `seq 404..407` → `53/2..56/2`), **`dupes: 0`**, **`strictlyOrdered: true`**, `commentarySources: ["fallback"]` |
+| `/api/matches/demo/summary` | **PASS (Fallback)** | `call1: 342 ms`, `call2: 220 ms` (cached `BLR 53/2 (5.0 ov)`), `provider: "deterministic"` |
+| UI: `/matches/che-vs-del` `Scorecard` tab | **PASS** | Renders `"Match Scheduled · Not Started"`, `"Delhi Titans vs Chennai Chargers"`, `"Chennai Chargers chose to bowl"`; zero `0/0`, `Strike`, or `Bowling` badges |
+| UI: `360×800` badge symmetry | **PASS** | `CC` and `DT` both `48×48px` aligned at `x = 57.6` |
+| UI: `360×800` `ScrollToTopButton` | **PASS** | `44×44px` at `x = 294.4, y = 676` (right-aligned, zero overlap with `"Cumulative Score Worm"`) |
+| UI: `role="tabpanel"` & `ArrowRight` | **PASS** | `[role="tabpanel"]` count `1`; `ArrowRight` moves focus `Overview` → `Scorecard` → `Commentary` |
+| Console, CORS, HTTP `>=400` | **PASS** | `0` console errors, `0` CORS errors, `0` failed HTTP requests |
+| UI: `<h1>` on `/matches/che-vs-del` | **PASS (Verified in Bundle)** | Live `MatchCentrePage-BE1xHK4K.js` renders `<h1 class="sr-only">{homeTeam.name} vs {awayTeam.name}</h1>` (`"Chennai Chargers vs Delhi Titans"`). Sandboxed browser accessibility snapshot stripped text from `sr-only` nodes (reported `.sr-only` count `2` with empty text); no code change needed. |
+| **Gemini Live Status** | **FALLBACK (429)** | Confirmed HTTP **`429 RESOURCE_EXHAUSTED`** on free-tier key; `60s` circuit-breaker + throttling + summary caching are live and deterministic fallback is operational (latest check: `/api/matches/demo/summary` → `provider: "deterministic"`). Genuine `provider: "gemini"` output is **NOT** claimed until quota resets or a fresh key is applied on Render. |
+
+### Updated Final Submission Readiness Verdict
+**READY FOR SUBMISSION** (with honest note that live Gemini generation is currently in free-tier `429` cooldown fallback until daily quota resets; all core live cricket, WSS, DB, Redis, security, and UI flows are verified live on commit `78a48aa`).
