@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import clsx from "clsx";
 import {
   Activity,
@@ -9,20 +10,24 @@ import {
   MessageSquare,
   Pause,
   Play,
+  Radio,
   RotateCcw,
   Sparkles,
   StepForward,
   Target,
   Trophy,
-  Radio,
+  Users,
 } from "lucide-react";
 import { api } from "../lib/api";
 import { useAuth } from "../context/AuthContext";
+import { useToast } from "../context/ToastContext";
 import { useLiveMatch } from "../hooks/useLiveMatch";
 import { Scoreboard } from "../components/match/Scoreboard";
 import { BatterBowlerCards } from "../components/match/BatterBowlerCards";
+import { MatchInfoCard } from "../components/match/MatchInfoCard";
 import { CommentaryFeed } from "../components/match/CommentaryFeed";
 import { ScorecardTable } from "../components/match/ScorecardTable";
+import { SquadsPanel } from "../components/match/SquadsPanel";
 import { MatchCharts } from "../components/match/MatchCharts";
 import { PredictionPanel } from "../components/predictions/PredictionPanel";
 import { LeaderboardTable } from "../components/predictions/LeaderboardTable";
@@ -30,11 +35,13 @@ import { ChatPanel } from "../components/chat/ChatPanel";
 import { AskMatchPanel } from "../components/ai/AskMatchPanel";
 import { InningsSummaryCard } from "../components/ai/InningsSummaryCard";
 import { Button, ErrorState, Skeleton } from "../components/ui/Primitives";
+import { ConfirmDialog } from "../components/ui/ConfirmDialog";
 
 const TABS = [
-  { id: "live", label: "Live", icon: Radio },
+  { id: "overview", label: "Overview", icon: Radio },
   { id: "scorecard", label: "Scorecard", icon: FileText },
   { id: "commentary", label: "Commentary", icon: Activity },
+  { id: "squads", label: "Squads", icon: Users },
   { id: "stats", label: "Stats", icon: BarChart3 },
   { id: "predict", label: "Predict", icon: Target },
   { id: "leaderboard", label: "Leaderboard", icon: Trophy },
@@ -44,15 +51,29 @@ const TABS = [
 
 type TabId = (typeof TABS)[number]["id"];
 
-export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: string; defaultTab?: TabId }) {
+export function MatchCentrePage({
+  fixedMatchId,
+  defaultTab,
+}: {
+  fixedMatchId?: string;
+  defaultTab?: TabId;
+}) {
   const params = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const matchId = fixedMatchId ?? params.id ?? "demo";
-  const initialTab = (searchParams.get("tab") as TabId | null) ?? defaultTab ?? "live";
-  const [tab, setTab] = useState<TabId>(TABS.some((t) => t.id === initialTab) ? initialTab : "live");
+  const rawTab = searchParams.get("tab");
+  const mappedInitial = rawTab === "live" ? "overview" : rawTab;
+  const initialTab =
+    (mappedInitial as TabId | null) ?? defaultTab ?? "overview";
+
+  const [tab, setTab] = useState<TabId>(
+    TABS.some((t) => t.id === initialTab) ? initialTab : "overview"
+  );
   const [selectedInnings, setSelectedInnings] = useState<number | null>(null);
+  const [confirmRestartOpen, setConfirmRestartOpen] = useState(false);
 
   const { user } = useAuth();
+  const { showToast } = useToast();
   const queryClient = useQueryClient();
 
   const {
@@ -69,9 +90,23 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
   const adminSimMutation = useMutation({
     mutationFn: (action: "step" | "pause" | "resume" | "restart") =>
       api.simulate(matchId, { action, count: 1 }),
-    onSuccess: () => {
+    onSuccess: (_res, action) => {
+      showToast({
+        tone: "success",
+        title:
+          action === "step"
+            ? "Delivery recorded"
+            : action === "pause"
+            ? "Simulator paused"
+            : action === "resume"
+            ? "Simulator resumed"
+            : "New match cycle started",
+      });
       void queryClient.invalidateQueries({ queryKey: ["match", matchId] });
       void queryClient.invalidateQueries({ queryKey: ["matches"] });
+    },
+    onError: () => {
+      showToast({ tone: "error", title: "Simulator command failed" });
     },
   });
 
@@ -85,9 +120,12 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
   if (isLoading) {
     return (
       <div className="space-y-5">
-        <Skeleton className="h-56 w-full" />
+        <Skeleton className="h-60 w-full" />
         <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-72 w-full" />
+        <div className="grid gap-5 lg:grid-cols-12">
+          <Skeleton className="h-72 lg:col-span-8" />
+          <Skeleton className="h-72 lg:col-span-4" />
+        </div>
       </div>
     );
   }
@@ -109,7 +147,7 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
 
   return (
     <div className="space-y-5">
-      {/* Live Scoreboard */}
+      {/* Broadcast Scoreboard Hero */}
       <Scoreboard
         scorecard={scorecard}
         wsState={wsState}
@@ -117,7 +155,7 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
         offlineSnapshotAt={offlineSnapshotAt}
       />
 
-      {/* Server-authorized Admin Simulator Toolbar (NEVER rendered for fans) */}
+      {/* Server-authorized Admin Simulator Controls */}
       {user?.role === "admin" && (
         <div className="kb-card flex flex-wrap items-center justify-between gap-3 border-amber-500/35 bg-amber-950/15 px-4 py-3">
           <span className="text-xs font-bold uppercase tracking-wider text-amber-300">
@@ -135,7 +173,9 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
             <Button
               size="sm"
               variant="secondary"
-              onClick={() => adminSimMutation.mutate(scorecard.simPaused ? "resume" : "pause")}
+              onClick={() =>
+                adminSimMutation.mutate(scorecard.simPaused ? "resume" : "pause")
+              }
             >
               {scorecard.simPaused ? (
                 <>
@@ -150,7 +190,7 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
             <Button
               size="sm"
               variant="danger"
-              onClick={() => adminSimMutation.mutate("restart")}
+              onClick={() => setConfirmRestartOpen(true)}
             >
               <RotateCcw className="h-3.5 w-3.5" /> New Cycle
             </Button>
@@ -158,74 +198,108 @@ export function MatchCentrePage({ fixedMatchId, defaultTab }: { fixedMatchId?: s
         </div>
       )}
 
-      {/* Horizontal Tab Strip */}
+      {/* Animated Match Tab Strip */}
       <div
         role="tablist"
-        aria-label="Match views"
-        className="flex gap-1.5 overflow-x-auto rounded-2xl border border-slate-800/80 bg-navy-900/80 p-1.5"
+        aria-label="Match sections"
+        className="flex gap-1 overflow-x-auto no-scrollbar rounded-2xl border border-white/[0.08] bg-navy-900 p-1.5"
       >
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            onClick={() => handleTabChange(t.id)}
-            className={clsx(
-              "kb-focus flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all",
-              tab === t.id
-                ? "bg-emerald-500 text-navy-950 shadow-emeraldGlow"
-                : "text-slate-300 hover:bg-navy-800 hover:text-white"
-            )}
-          >
-            <t.icon className="h-3.5 w-3.5" aria-hidden="true" />
-            {t.label}
-          </button>
-        ))}
+        {TABS.map((t) => {
+          const isActive = tab === t.id;
+          return (
+            <button
+              key={t.id}
+              role="tab"
+              type="button"
+              aria-selected={isActive}
+              onClick={() => handleTabChange(t.id)}
+              className={clsx(
+                "kb-focus relative flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold transition-colors",
+                isActive ? "text-navy-950" : "text-slate-300 hover:bg-white/[0.05] hover:text-white"
+              )}
+            >
+              {isActive && (
+                <motion.span
+                  layoutId="matchActiveTab"
+                  transition={{ type: "spring", stiffness: 450, damping: 36 }}
+                  className="absolute inset-0 rounded-xl bg-accent"
+                  aria-hidden="true"
+                />
+              )}
+              <t.icon className="relative z-10 h-3.5 w-3.5" aria-hidden="true" />
+              <span className="relative z-10">{t.label}</span>
+            </button>
+          );
+        })}
       </div>
 
-      {/* Innings Selector for Scorecard / Stats */}
+      {/* Innings Switcher (Scorecard & Stats) */}
       {(tab === "scorecard" || tab === "stats") && scorecard.innings.length > 1 && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {scorecard.innings.map((inn) => (
             <button
               key={inn.inningsNumber}
               type="button"
               onClick={() => setSelectedInnings(inn.inningsNumber)}
               className={clsx(
-                "kb-focus rounded-xl border px-3.5 py-1.5 text-xs font-semibold",
+                "kb-focus min-h-[38px] rounded-full border px-4 text-xs font-semibold transition-colors",
                 shownInnings?.inningsNumber === inn.inningsNumber
-                  ? "border-emerald-400 bg-emerald-500/15 text-emerald-300"
-                  : "border-slate-800 bg-navy-900 text-slate-400 hover:text-white"
+                  ? "border-accent/40 bg-accent-muted text-accent"
+                  : "border-white/10 bg-navy-900 text-slate-400 hover:text-white"
               )}
             >
-              Inn {inn.inningsNumber}: {inn.battingTeam.shortName} {inn.totalRuns}/{inn.wickets}
+              Inn {inn.inningsNumber}: {inn.battingTeam.shortName} {inn.totalRuns}/
+              {inn.wickets} ({inn.overs})
             </button>
           ))}
         </div>
       )}
 
-      {/* Tab Content */}
-      {tab === "live" && (
-        <div className="grid gap-5 lg:grid-cols-12">
-          <div className="space-y-5 lg:col-span-8">
-            {shownInnings && <BatterBowlerCards innings={shownInnings} />}
-            <InningsSummaryCard matchId={matchId} />
-            <CommentaryFeed balls={scorecard.recentBalls.slice(0, 15)} />
+      {/* Tab Body */}
+      <motion.div
+        key={tab}
+        initial={{ opacity: 0, y: 6 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18 }}
+      >
+        {tab === "overview" && (
+          <div className="grid gap-5 lg:grid-cols-12">
+            <div className="space-y-5 lg:col-span-8">
+              {shownInnings && <BatterBowlerCards innings={shownInnings} />}
+              <InningsSummaryCard matchId={matchId} />
+              <CommentaryFeed balls={scorecard.recentBalls.slice(0, 12)} />
+            </div>
+            <div className="space-y-5 lg:col-span-4">
+              <PredictionPanel scorecard={scorecard} />
+              <MatchInfoCard scorecard={scorecard} />
+            </div>
           </div>
-          <div className="space-y-5 lg:col-span-4">
-            <PredictionPanel scorecard={scorecard} />
-          </div>
-        </div>
-      )}
+        )}
 
-      {tab === "scorecard" && shownInnings && <ScorecardTable innings={shownInnings} />}
-      {tab === "commentary" && <CommentaryFeed balls={scorecard.recentBalls} />}
-      {tab === "stats" && shownInnings && <MatchCharts innings={shownInnings} />}
-      {tab === "predict" && <PredictionPanel scorecard={scorecard} />}
-      {tab === "leaderboard" && <LeaderboardTable matchId={matchId} />}
-      {tab === "chat" && <ChatPanel matchId={matchId} liveMessages={liveChatMessages} />}
-      {tab === "ask" && <AskMatchPanel matchId={matchId} />}
+        {tab === "scorecard" && shownInnings && <ScorecardTable innings={shownInnings} />}
+        {tab === "commentary" && <CommentaryFeed balls={scorecard.recentBalls} />}
+        {tab === "squads" && <SquadsPanel scorecard={scorecard} />}
+        {tab === "stats" && shownInnings && <MatchCharts innings={shownInnings} />}
+        {tab === "predict" && <PredictionPanel scorecard={scorecard} />}
+        {tab === "leaderboard" && <LeaderboardTable matchId={matchId} />}
+        {tab === "chat" && (
+          <ChatPanel
+            matchId={matchId}
+            liveMessages={liveChatMessages}
+            wsState={wsState}
+          />
+        )}
+        {tab === "ask" && <AskMatchPanel matchId={matchId} />}
+      </motion.div>
+
+      <ConfirmDialog
+        open={confirmRestartOpen}
+        title="Start new demo match cycle?"
+        description="This starts a fresh innings cycle while preserving monotonic WebSocket sequence numbers and historical leaderboard scores."
+        confirmLabel="Start New Cycle"
+        onConfirm={() => adminSimMutation.mutate("restart")}
+        onClose={() => setConfirmRestartOpen(false)}
+      />
     </div>
   );
 }

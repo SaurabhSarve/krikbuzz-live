@@ -1,20 +1,25 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Send, ShieldCheck } from "lucide-react";
+import { MessageSquare, Send, ShieldCheck } from "lucide-react";
 import { api, ApiError } from "../../lib/api";
 import { useAuth } from "../../context/AuthContext";
-import type { ChatMessageItem } from "../../lib/types";
+import { useToast } from "../../context/ToastContext";
+import type { ChatMessageItem, WsConnectionState } from "../../lib/types";
+import { ConnectionBadge } from "../layout/ConnectionBadge";
 import { Button, Input } from "../ui/Primitives";
 
 export function ChatPanel({
   matchId,
   liveMessages,
+  wsState = "live",
 }: {
   matchId: string;
   liveMessages: ChatMessageItem[];
+  wsState?: WsConnectionState;
 }) {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const [text, setText] = useState("");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -46,16 +51,17 @@ export function ChatPanel({
     onError: (err) => {
       if (err instanceof ApiError) {
         if (err.status === 422) {
-          setErrorMsg(`Moderated: ${err.message}`);
+          setErrorMsg(`Blocked by moderation: ${err.message}`);
+          showToast({ tone: "error", title: "Message blocked", description: err.message });
           return;
         }
         if (err.status === 429) {
-          setErrorMsg("Slow down: max 5 messages every 10 seconds.");
+          setErrorMsg("Rate limit reached: maximum 5 messages every 10 seconds.");
           return;
         }
         setErrorMsg(err.message);
       } else {
-        setErrorMsg("Failed to send message.");
+        setErrorMsg("Unable to send message right now.");
       }
     },
   });
@@ -69,23 +75,32 @@ export function ChatPanel({
 
   return (
     <div className="kb-card flex h-[540px] flex-col overflow-hidden">
-      <div className="flex items-center justify-between border-b border-slate-800 bg-navy-950/60 px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-navy-950/60 px-5 py-3.5">
         <div>
-          <h2 className="text-sm font-bold text-white">Live Fan Chat</h2>
+          <div className="flex items-center gap-2">
+            <h2 className="text-sm font-bold text-white">Fan Community Chat</h2>
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent/25 bg-accent-muted px-2 py-0.5 text-[10px] font-semibold text-accent">
+              <ShieldCheck className="h-3 w-3" /> Moderated
+            </span>
+          </div>
           <p className="text-[11px] text-slate-400">
-            5 msgs / 10s limit · AI-moderated community
+            5 messages / 10s limit · Real-time match discussion
           </p>
         </div>
-        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-semibold text-emerald-300">
-          <ShieldCheck className="h-3 w-3" /> Safe Chat
-        </span>
+        <ConnectionBadge state={wsState} />
       </div>
 
-      {/* Message Stream */}
+      {/* Stream */}
       <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4" aria-live="polite">
         {combinedMessages.length === 0 ? (
-          <div className="flex h-full items-center justify-center text-sm text-slate-500">
-            No messages yet — kick off the match banter!
+          <div className="flex h-full flex-col items-center justify-center text-center">
+            <div className="mb-3 flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-navy-800 text-slate-400">
+              <MessageSquare className="h-5 w-5" />
+            </div>
+            <p className="text-sm font-semibold text-white">Start the match conversation</p>
+            <p className="mt-1 max-w-xs text-xs text-slate-400">
+              No messages yet. Share your reaction to the latest delivery.
+            </p>
           </div>
         ) : (
           combinedMessages.map((msg) => {
@@ -96,13 +111,13 @@ export function ChatPanel({
                 className={`flex flex-col ${isOwn ? "items-end" : "items-start"}`}
               >
                 <div className="mb-1 flex items-center gap-1.5 text-[11px]">
-                  <span className="font-semibold text-slate-300">{msg.username}</span>
+                  <span className="font-semibold text-slate-200">{msg.username}</span>
                   {msg.role === "admin" && (
-                    <span className="rounded bg-amber-500/20 px-1 py-0.5 text-[9px] font-bold uppercase text-amber-300">
+                    <span className="rounded bg-amber-500/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
                       Admin
                     </span>
                   )}
-                  <span className="text-slate-600">
+                  <span className="text-slate-500">
                     {new Date(msg.createdAt).toLocaleTimeString([], {
                       hour: "2-digit",
                       minute: "2-digit",
@@ -110,10 +125,10 @@ export function ChatPanel({
                   </span>
                 </div>
                 <div
-                  className={`max-w-[82%] rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                  className={`max-w-[82%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                     isOwn
-                      ? "bg-emerald-500/20 text-emerald-50 border border-emerald-500/30"
-                      : "bg-navy-800 text-slate-200 border border-slate-700/70"
+                      ? "rounded-tr-sm border border-accent/25 bg-accent-muted text-emerald-50"
+                      : "rounded-tl-sm border border-white/[0.08] bg-navy-800 text-slate-100"
                   }`}
                 >
                   {msg.text}
@@ -125,12 +140,12 @@ export function ChatPanel({
         <div ref={bottomRef} />
       </div>
 
-      {/* Input Area */}
-      <div className="border-t border-slate-800 bg-navy-950/70 p-4">
+      {/* Input */}
+      <div className="border-t border-white/[0.07] bg-navy-950/75 p-4">
         {errorMsg && (
           <div
             role="alert"
-            className="mb-2.5 rounded-lg border border-rose-500/35 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+            className="mb-2.5 rounded-xl border border-rose-500/35 bg-rose-500/10 px-3.5 py-2 text-xs text-rose-200"
           >
             {errorMsg}
           </div>
@@ -140,8 +155,11 @@ export function ChatPanel({
           <form onSubmit={handleSubmit} className="flex gap-2">
             <Input
               value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="React to the latest ball…"
+              onChange={(e) => {
+                setText(e.target.value);
+                if (errorMsg) setErrorMsg(null);
+              }}
+              placeholder="React to the match…"
               maxLength={280}
               aria-label="Chat message"
             />
@@ -155,8 +173,8 @@ export function ChatPanel({
             </Button>
           </form>
         ) : (
-          <div className="flex items-center justify-between gap-3 text-xs text-slate-400">
-            <span>Sign in to join the live match chat.</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
+            <span>Sign in to join the live match conversation.</span>
             <Link to="/login">
               <Button size="sm">Sign In</Button>
             </Link>

@@ -141,8 +141,8 @@ export function PredictionPanel({ scorecard }: { scorecard: MatchScorecard }) {
                     className={clsx(
                       "kb-focus rounded-xl border p-4 text-left transition-all",
                       active
-                        ? "border-emerald-400 bg-emerald-500/15 shadow-emeraldGlow"
-                        : "border-slate-800 bg-navy-950/70 hover:border-slate-600"
+                        ? "border-accent bg-accent-muted"
+                        : "border-white/[0.08] bg-navy-950/75 hover:border-white/20"
                     )}
                   >
                     <div className="font-mono text-lg font-extrabold text-white">{b.label}</div>

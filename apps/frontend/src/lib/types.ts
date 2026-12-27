@@ -20,12 +20,23 @@ export interface UserStatistics {
   aiQuestionsAsked: number;
 }
 
+export interface PlayerInfo {
+  id: string;
+  name: string;
+  shortName: string;
+  role: string;
+  battingOrder: number;
+  bowlingStyle: string | null;
+  isCaptain: boolean;
+}
+
 export interface TeamInfo {
   id: string;
   name: string;
   shortName: string;
   primaryColor: string;
   logoText: string;
+  players?: PlayerInfo[];
 }
 
 export interface MatchSummary {
@@ -44,6 +55,8 @@ export interface MatchSummary {
   isDemo: boolean;
   cycleNumber: number;
   simPaused: boolean;
+  tossWinnerName?: string | null;
+  tossDecision?: string | null;
   homeTeam: TeamInfo;
   awayTeam: TeamInfo;
   innings: Array<{
@@ -174,6 +187,8 @@ export interface MatchScorecard {
   isDemo: boolean;
   cycleNumber: number;
   simPaused: boolean;
+  tossWinnerName?: string | null;
+  tossDecision?: string | null;
   homeTeam: TeamInfo;
   awayTeam: TeamInfo;
   innings: InningsScorecard[];

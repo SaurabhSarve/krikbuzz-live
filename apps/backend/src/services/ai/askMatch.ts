@@ -121,9 +121,11 @@ function buildGroundedFacts(
           requiredNumbers: [],
         };
       }
+      const fourWord = top.fours === 1 ? "four" : "fours";
+      const sixWord = top.sixes === 1 ? "six" : "sixes";
       return {
         intent,
-        deterministicAnswer: `${top.name} (${top.teamShort}) is the top scorer with ${top.runs} runs off ${top.balls} balls (${top.fours} fours, ${top.sixes} sixes, SR ${top.strikeRate}).`,
+        deterministicAnswer: `${top.name} (${top.teamShort}) is the top scorer with ${top.runs} ${top.runs === 1 ? "run" : "runs"} off ${top.balls} ${top.balls === 1 ? "ball" : "balls"} (${top.fours} ${fourWord}, ${top.sixes} ${sixWord}, SR ${top.strikeRate}).`,
         facts: { name: top.name, team: top.teamShort, runs: top.runs, balls: top.balls, fours: top.fours, sixes: top.sixes, strikeRate: top.strikeRate },
         requiredNumbers: [top.runs, top.balls],
       };

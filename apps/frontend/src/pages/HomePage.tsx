@@ -1,3 +1,4 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
@@ -5,205 +6,290 @@ import {
   ArrowRight,
   MessageSquare,
   Radio,
-  ShieldCheck,
+  Search,
   Sparkles,
   Target,
   Trophy,
-  Zap,
 } from "lucide-react";
 import { api } from "../lib/api";
-import { Badge, Button, Skeleton } from "../components/ui/Primitives";
+import { LiveIndicator } from "../components/match/LiveIndicator";
+import { LiveMatchCard } from "../components/match/LiveMatchCard";
+import { MatchFilterBar, type MatchStatusFilter } from "../components/match/MatchFilterBar";
+import { Button, EmptyState, Skeleton } from "../components/ui/Primitives";
 
 export function HomePage() {
+  const [statusFilter, setStatusFilter] = useState<MatchStatusFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+
   const matchesQuery = useQuery({
     queryKey: ["matches"],
     queryFn: () => api.listMatches(),
-    refetchInterval: 8_000,
+    refetchInterval: 6_000,
   });
 
-  const demoMatch =
-    matchesQuery.data?.matches.find((m) => m.id === "demo") ??
-    matchesQuery.data?.matches[0];
+  const allMatches = matchesQuery.data?.matches ?? [];
+  const featuredMatch = allMatches.find((m) => m.status === "LIVE") ?? allMatches[0];
+  const featuredInn =
+    featuredMatch?.innings.find((i) => i.inningsNumber === featuredMatch.currentInnings) ??
+    featuredMatch?.innings[0];
 
-  const activeInn =
-    demoMatch?.innings.find((i) => i.inningsNumber === demoMatch.currentInnings) ??
-    demoMatch?.innings[0];
+  const counts = useMemo(
+    () => ({
+      ALL: allMatches.length,
+      LIVE: allMatches.filter((m) => m.status === "LIVE").length,
+      SCHEDULED: allMatches.filter((m) => m.status === "SCHEDULED").length,
+      COMPLETED: allMatches.filter((m) => m.status === "COMPLETED").length,
+    }),
+    [allMatches]
+  );
+
+  const filteredMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return allMatches.filter((m) => {
+      if (statusFilter !== "ALL" && m.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        m.title.toLowerCase().includes(q) ||
+        m.homeTeam.name.toLowerCase().includes(q) ||
+        m.awayTeam.name.toLowerCase().includes(q) ||
+        m.homeTeam.shortName.toLowerCase().includes(q) ||
+        m.awayTeam.shortName.toLowerCase().includes(q) ||
+        m.venue.toLowerCase().includes(q)
+      );
+    });
+  }, [allMatches, statusFilter, searchQuery]);
 
   return (
     <div className="space-y-10">
-      {/* Hero Banner */}
-      <section className="kb-card relative overflow-hidden border-emerald-500/20 p-6 sm:p-10">
-        <div className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-emerald-500/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-sky-500/10 blur-3xl" />
+      {/* Broadcast Hero */}
+      <section className="kb-card kb-hero-grid relative overflow-hidden border-white/10 bg-navy-900 p-6 sm:p-10">
+        <div className="pointer-events-none absolute -right-28 -top-28 h-80 w-80 rounded-full bg-accent/[0.07] blur-3xl" />
 
         <div className="relative grid gap-8 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7 space-y-5">
-            <Badge tone="emerald">
-              <Radio className="h-3 w-3 animate-pulse" /> Always-Live Demo Match Running
-            </Badge>
-            <h1 className="text-3xl font-extrabold tracking-tight text-white sm:text-5xl leading-[1.1]">
-              Your Cricket. <span className="text-emerald-400">Your Moment.</span> Live.
+            <div className="flex flex-wrap items-center gap-2.5">
+              <LiveIndicator status={counts.LIVE > 0 ? "LIVE" : "SCHEDULED"} />
+              <span className="text-xs font-medium text-slate-400">
+                {counts.LIVE > 0
+                  ? `${counts.LIVE} live match${counts.LIVE > 1 ? "es" : ""} streaming now`
+                  : "Match centre ready"}
+              </span>
+            </div>
+
+            <h1 className="font-display text-4xl font-black tracking-tight text-white sm:text-5xl lg:text-[54px] leading-[1.06]">
+              Every ball. Every moment.{" "}
+              <span className="text-accent">Every match.</span>
             </h1>
+
             <p className="max-w-xl text-sm leading-relaxed text-slate-300 sm:text-base">
-              Real-time ball-by-ball broadcasting powered by race-free WebSocket replay,
-              over-by-over fan predictions, AI-moderated chat, and fact-grounded Gemini
-              insights straight from PostgreSQL.
+              Real-time cricket scores, race-free ball-by-ball replay, over-by-over fan
+              predictions, moderated community chat, and fact-checked Gemini AI commentary.
             </p>
-            <div className="flex flex-wrap gap-3">
-              <Link to="/matches/demo">
+
+            <div className="flex flex-wrap gap-3 pt-1">
+              <Link to={featuredMatch ? `/matches/${featuredMatch.id}` : "/matches"}>
                 <Button size="lg">
-                  Watch Live Match <ArrowRight className="h-4 w-4" />
+                  <Radio className="h-4 w-4" /> Watch Live Matches
                 </Button>
               </Link>
-              <Link to="/predictions">
+              <Link to="/matches">
                 <Button variant="secondary" size="lg">
-                  Make a Prediction
+                  Explore Matches <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
             </div>
           </div>
 
-          {/* Live Featured Match Card */}
+          {/* Featured Live Score Widget */}
           <div className="lg:col-span-5">
             {matchesQuery.isLoading ? (
-              <Skeleton className="h-56 w-full" />
-            ) : demoMatch && activeInn ? (
+              <Skeleton className="h-60 w-full" />
+            ) : featuredMatch ? (
               <motion.div
                 initial={{ opacity: 0, y: 12 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="rounded-2xl border border-slate-700/70 bg-navy-950/90 p-5 shadow-broadcast"
+                transition={{ duration: 0.28 }}
+                className="rounded-2xl border border-white/10 bg-navy-950/95 p-5 shadow-cardHover"
               >
-                <div className="flex items-center justify-between">
-                  <Badge tone={demoMatch.status === "LIVE" ? "emerald" : "slate"}>
-                    {demoMatch.status}
-                  </Badge>
-                  <span className="font-mono text-[11px] text-slate-400">
-                    Seq #{demoMatch.lastSeq}
+                <div className="flex items-center justify-between gap-2">
+                  <LiveIndicator status={featuredMatch.status} compact />
+                  <span className="font-mono text-[11px] text-slate-400 tabular-nums">
+                    {featuredMatch.format} · {featuredMatch.totalOvers} ov
                   </span>
                 </div>
 
-                <div className="mt-4 text-sm font-bold text-white">{demoMatch.title}</div>
-                <div className="text-xs text-slate-400">{demoMatch.venue}</div>
+                <div className="mt-3.5 text-sm font-bold text-white">
+                  {featuredMatch.title}
+                </div>
+                <div className="text-xs text-slate-400">{featuredMatch.venue}</div>
 
-                <div className="mt-5 flex items-baseline justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <span
-                      className="flex h-9 w-9 items-center justify-center rounded-xl text-xs font-black text-navy-950"
-                      style={{ backgroundColor: activeInn.battingTeam.primaryColor }}
-                    >
-                      {activeInn.battingTeam.shortName}
-                    </span>
-                    <div className="font-mono text-3xl font-extrabold text-white tabular-nums">
-                      {activeInn.totalRuns}/{activeInn.wickets}
+                {featuredInn ? (
+                  <div className="mt-5 flex items-baseline justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="flex h-10 w-10 items-center justify-center rounded-xl font-display text-xs font-extrabold text-navy-950"
+                        style={{ backgroundColor: featuredInn.battingTeam.primaryColor }}
+                      >
+                        {featuredInn.battingTeam.shortName}
+                      </span>
+                      <div className="font-display text-4xl font-black text-white tabular-nums">
+                        {featuredInn.totalRuns}/{featuredInn.wickets}
+                      </div>
+                    </div>
+                    <div className="text-right font-mono text-xs tabular-nums">
+                      <div className="text-slate-200">{featuredInn.overs} ov</div>
+                      <div className="text-accent">CRR {featuredInn.runRate.toFixed(2)}</div>
                     </div>
                   </div>
-                  <div className="text-right font-mono text-xs text-slate-300 tabular-nums">
-                    <div>{activeInn.overs} ov</div>
-                    <div className="text-emerald-400">CRR {activeInn.runRate.toFixed(2)}</div>
-                  </div>
-                </div>
+                ) : (
+                  <p className="mt-5 text-sm text-slate-400">Match yet to begin</p>
+                )}
 
-                <div className="mt-5 grid grid-cols-2 gap-2">
-                  <Link to={`/matches/${demoMatch.id}`}>
-                    <Button variant="primary" size="sm" className="w-full">
-                      Match Centre
+                <div className="mt-5 grid grid-cols-2 gap-2.5">
+                  <Link to={`/matches/${featuredMatch.id}`}>
+                    <Button size="sm" className="w-full">
+                      Open Match
                     </Button>
                   </Link>
-                  <Link to={`/matches/${demoMatch.id}?tab=ask`}>
+                  <Link to={`/matches/${featuredMatch.id}?tab=ask`}>
                     <Button variant="secondary" size="sm" className="w-full">
-                      <Sparkles className="h-3.5 w-3.5" /> Ask AI
+                      <Sparkles className="h-3.5 w-3.5 text-cyan-400" /> Ask AI
                     </Button>
                   </Link>
                 </div>
               </motion.div>
-            ) : (
-              <div className="kb-card p-6 text-center text-sm text-slate-400">
-                Connecting to Krikbuzz Live backend…
-              </div>
-            )}
+            ) : null}
           </div>
         </div>
       </section>
 
-      {/* Feature Grid */}
+      {/* Live & Discover Matches */}
+      <section className="space-y-5">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 className="text-xl font-extrabold text-white sm:text-2xl">
+              Matches Right Now
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-400">
+              Filter by status or search teams and venues in real time.
+            </p>
+          </div>
+          <Link
+            to="/matches"
+            className="kb-focus inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-semibold text-accent hover:underline"
+          >
+            Full Schedule <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </div>
+
+        <MatchFilterBar
+          statusFilter={statusFilter}
+          onStatusChange={setStatusFilter}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+          counts={counts}
+        />
+
+        {matchesQuery.isLoading ? (
+          <div className="grid gap-4 md:grid-cols-2">
+            <Skeleton className="h-56 w-full" />
+            <Skeleton className="h-56 w-full" />
+          </div>
+        ) : filteredMatches.length === 0 ? (
+          <EmptyState
+            icon={<Search className="h-5 w-5" />}
+            title="No matching fixtures"
+            description="No matches fit your current filter or search query. Clear filters to view all fixtures."
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  setStatusFilter("ALL");
+                  setSearchQuery("");
+                }}
+              >
+                Reset Filters
+              </Button>
+            }
+          />
+        ) : (
+          <div className="grid gap-4 md:grid-cols-2">
+            {filteredMatches.map((match) => (
+              <LiveMatchCard key={match.id} match={match} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Interactive Experience Highlights */}
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
-            icon: Zap,
-            title: "Race-Free Replay",
-            desc: "Buffer-before-query WebSocket handoff guarantees zero missed balls on reconnect.",
+            icon: Radio,
+            title: "Ball-by-Ball Live",
+            desc: "Sub-second WebSocket updates with seamless reconnect replay.",
             to: "/matches/demo",
-            tone: "text-emerald-400",
+            tone: "text-red-400 bg-live-soft border-live/25",
           },
           {
             icon: Target,
             title: "Over Predictions",
-            desc: "Predict 0–5, 6–10, or 11+ before every over. 10 pts exact, 3 pts adjacent.",
+            desc: "Call 0–5, 6–10, or 11+ before each over locks. Win 10 pts exact.",
             to: "/predictions",
-            tone: "text-sky-400",
+            tone: "text-accent bg-accent-muted border-accent/25",
           },
           {
             icon: MessageSquare,
-            title: "AI-Safe Fan Zone",
-            desc: "Real-time fan chat with 5/10s rate limits and HTTP 422 abuse moderation.",
+            title: "Live Fan Zone",
+            desc: "React with fans in real time with AI-moderated community safety.",
             to: "/fan-zone",
-            tone: "text-amber-400",
+            tone: "text-amber-300 bg-amber-500/10 border-amber-500/25",
           },
           {
             icon: Sparkles,
-            title: "Grounded Match AI",
-            desc: "Ask natural questions backed strictly by PostgreSQL stats — never hallucinated.",
+            title: "Ask the Match",
+            desc: "Ask natural questions answered strictly from live database facts.",
             to: "/ask",
-            tone: "text-indigo-400",
+            tone: "text-cyan-400 bg-cyan-500/10 border-cyan-500/25",
           },
-        ].map((f) => (
-          <Link key={f.title} to={f.to} className="kb-card-hover kb-focus p-5 flex flex-col gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-navy-800">
-              <f.icon className={`h-5 w-5 ${f.tone}`} />
+        ].map((item) => (
+          <Link
+            key={item.title}
+            to={item.to}
+            className="kb-card-hover kb-focus flex flex-col gap-3 p-5"
+          >
+            <div
+              className={`flex h-10 w-10 items-center justify-center rounded-xl border ${item.tone}`}
+            >
+              <item.icon className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-sm font-bold text-white">{f.title}</h2>
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">{f.desc}</p>
+              <h3 className="text-sm font-bold text-white">{item.title}</h3>
+              <p className="mt-1 text-xs leading-relaxed text-slate-400">{item.desc}</p>
             </div>
           </Link>
         ))}
       </section>
 
-      {/* Quick Actions Strip */}
-      <section className="grid gap-4 md:grid-cols-2">
-        <div className="kb-card p-6 flex items-center justify-between gap-4">
+      {/* Compact Leaderboard Banner */}
+      <section className="kb-card flex flex-wrap items-center justify-between gap-4 p-6">
+        <div className="flex items-start gap-3.5">
+          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-300">
+            <Trophy className="h-5 w-5" />
+          </div>
           <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-400">
-              <Trophy className="h-4 w-4" /> Top Predictors
-            </div>
-            <h3 className="mt-1 text-base font-bold text-white">Live Match Leaderboard</h3>
+            <h3 className="text-base font-bold text-white">Compete on the Leaderboard</h3>
             <p className="mt-0.5 text-xs text-slate-400">
-              Deterministic tie-breakers: points, exact hits, accuracy, earliest score.
+              Ranked deterministically by total points, exact hits, accuracy, and speed.
             </p>
           </div>
-          <Link to="/leaderboard" className="shrink-0">
-            <Button variant="secondary" size="sm">
-              View Ranks
-            </Button>
-          </Link>
         </div>
-
-        <div className="kb-card p-6 flex items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-400">
-              <ShieldCheck className="h-4 w-4" /> Always Verified
-            </div>
-            <h3 className="mt-1 text-base font-bold text-white">Offline PWA Ready</h3>
-            <p className="mt-0.5 text-xs text-slate-400">
-              View your last synchronized scorecard offline with clear sync timestamps.
-            </p>
-          </div>
-          <Link to="/settings" className="shrink-0">
-            <Button variant="secondary" size="sm">
-              Settings
-            </Button>
-          </Link>
-        </div>
+        <Link to="/leaderboard">
+          <Button variant="secondary" size="sm">
+            View Leaderboard <ArrowRight className="h-3.5 w-3.5" />
+          </Button>
+        </Link>
       </section>
     </div>
   );

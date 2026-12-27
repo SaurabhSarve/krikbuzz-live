@@ -90,6 +90,13 @@ export async function listMatches() {
       primaryColor: m.awayTeam.primaryColor,
       logoText: m.awayTeam.logoText,
     },
+    tossWinnerName:
+      m.tossWinnerId === m.homeTeam.id
+        ? m.homeTeam.name
+        : m.tossWinnerId === m.awayTeam.id
+        ? m.awayTeam.name
+        : null,
+    tossDecision: m.tossDecision ?? null,
     innings: m.innings.map((inn) => ({
       inningsNumber: inn.inningsNumber,
       status: inn.status,
@@ -454,12 +461,28 @@ export async function getMatchScorecard(matchId: string) {
     isDemo: match.isDemo,
     cycleNumber: match.cycleNumber,
     simPaused: match.simPaused,
+    tossWinnerName:
+      match.tossWinnerId === match.homeTeam.id
+        ? match.homeTeam.name
+        : match.tossWinnerId === match.awayTeam.id
+        ? match.awayTeam.name
+        : null,
+    tossDecision: match.tossDecision ?? null,
     homeTeam: {
       id: match.homeTeam.id,
       name: match.homeTeam.name,
       shortName: match.homeTeam.shortName,
       primaryColor: match.homeTeam.primaryColor,
       logoText: match.homeTeam.logoText,
+      players: match.homeTeam.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        shortName: p.shortName,
+        role: p.role,
+        battingOrder: p.battingOrder,
+        bowlingStyle: p.bowlingStyle,
+        isCaptain: p.isCaptain,
+      })),
     },
     awayTeam: {
       id: match.awayTeam.id,
@@ -467,6 +490,15 @@ export async function getMatchScorecard(matchId: string) {
       shortName: match.awayTeam.shortName,
       primaryColor: match.awayTeam.primaryColor,
       logoText: match.awayTeam.logoText,
+      players: match.awayTeam.players.map((p) => ({
+        id: p.id,
+        name: p.name,
+        shortName: p.shortName,
+        role: p.role,
+        battingOrder: p.battingOrder,
+        bowlingStyle: p.bowlingStyle,
+        isCaptain: p.isCaptain,
+      })),
     },
     innings: inningsProjections,
     recentBalls,

@@ -21,14 +21,14 @@ describe("Frontend UI Components", () => {
 
   it("renders live, reconnecting, and offline connection states clearly", () => {
     const { rerender } = render(<ConnectionBadge state="live" />);
-    expect(screen.getByText(/LIVE FEED/i)).toBeInTheDocument();
+    expect(screen.getByText(/^Live$/i)).toBeInTheDocument();
 
     rerender(<ConnectionBadge state="reconnecting" />);
-    expect(screen.getByText(/RECONNECTING/i)).toBeInTheDocument();
+    expect(screen.getByText(/Reconnecting/i)).toBeInTheDocument();
 
     rerender(
       <ConnectionBadge state="offline" offlineSnapshotAt="2026-12-27T06:00:00.000Z" />
     );
-    expect(screen.getByText(/OFFLINE/i)).toBeInTheDocument();
+    expect(screen.getByText(/Offline/i)).toBeInTheDocument();
   });
 });
