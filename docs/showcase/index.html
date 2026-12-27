@@ -1,0 +1,573 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Krikbuzz Live — Cinematic Product Showcase (2:30)</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Outfit:wght@700;800;900&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #05080f;
+        --panel: #0d1322;
+        --accent: #16e07a;
+        --cyan: #22d3ee;
+        --live: #ef4444;
+        --text: #f8fafc;
+        --muted: #94a3b8;
+      }
+
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      html, body {
+        width: 100%;
+        height: 100%;
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Inter", system-ui, sans-serif;
+        overflow: hidden;
+      }
+
+      #stage {
+        position: relative;
+        width: 100vw;
+        height: 100vh;
+        overflow: hidden;
+        background: #05080f;
+      }
+
+      .slide {
+        position: absolute;
+        inset: 0;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 900ms cubic-bezier(0.22, 1, 0.36, 1);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 48px 64px 140px;
+      }
+
+      .slide.active {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .bg-photo {
+        position: absolute;
+        inset: -4%;
+        width: 108%;
+        height: 108%;
+        object-fit: cover;
+        opacity: 0.45;
+        transform: scale(1.0);
+        transition: transform 18s ease-out;
+      }
+
+      .slide.active .bg-photo.zoom-in { transform: scale(1.1); }
+      .slide.active .bg-photo.zoom-out { transform: scale(1.0); }
+
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background:
+          radial-gradient(ellipse at center, rgba(7, 11, 20, 0.35), rgba(5, 8, 15, 0.92)),
+          linear-gradient(to top, rgba(5, 8, 15, 0.96) 0%, rgba(5, 8, 15, 0.4) 55%, rgba(5, 8, 15, 0.72) 100%);
+      }
+
+      .content {
+        position: relative;
+        z-index: 2;
+        max-width: 1180px;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 24px;
+        text-align: center;
+      }
+
+      .eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 6px 14px;
+        border-radius: 999px;
+        border: 1px solid rgba(22, 224, 122, 0.35);
+        background: rgba(15, 46, 36, 0.85);
+        color: var(--accent);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--live);
+        animation: pulse 1.4s ease-in-out infinite;
+      }
+
+      @keyframes pulse {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50% { opacity: 0.45; transform: scale(0.8); }
+      }
+
+      h1.hero-title {
+        font-family: "Outfit", sans-serif;
+        font-size: clamp(46px, 7vw, 96px);
+        font-weight: 900;
+        line-height: 0.96;
+        letter-spacing: -0.03em;
+        text-transform: uppercase;
+      }
+
+      h1.hero-title span { color: var(--accent); }
+
+      h2.scene-title {
+        font-family: "Outfit", sans-serif;
+        font-size: clamp(28px, 3.6vw, 48px);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+
+      .shot-frame {
+        position: relative;
+        width: min(100%, 1020px);
+        max-height: 58vh;
+        overflow: hidden;
+        border-radius: 20px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        box-shadow: 0 32px 80px -20px rgba(0, 0, 0, 0.85);
+        background: #0d1322;
+      }
+
+      .shot-frame img {
+        display: block;
+        width: 100%;
+        height: auto;
+        transform: scale(1.0);
+        transition: transform 22s ease-out;
+      }
+
+      .slide.active .shot-frame img {
+        transform: scale(1.045);
+      }
+
+      .shot-pair {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 20px;
+        width: min(100%, 1120px);
+      }
+
+      .stack-grid {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 12px;
+        max-width: 900px;
+      }
+
+      .pill {
+        padding: 12px 22px;
+        border-radius: 999px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(13, 19, 34, 0.9);
+        font-family: "JetBrains Mono", monospace;
+        font-size: 14px;
+        font-weight: 700;
+        color: #e2e8f0;
+      }
+
+      .pill.accent { border-color: rgba(22, 224, 122, 0.45); color: var(--accent); }
+      .pill.cyan { border-color: rgba(34, 211, 238, 0.45); color: var(--cyan); }
+
+      /* Caption bar */
+      #caption-wrap {
+        position: fixed;
+        bottom: 72px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: min(92vw, 920px);
+        z-index: 20;
+        text-align: center;
+        pointer-events: none;
+      }
+
+      #caption {
+        display: inline-block;
+        padding: 10px 20px;
+        border-radius: 14px;
+        background: rgba(5, 8, 15, 0.84);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        backdrop-filter: blur(8px);
+        font-size: clamp(14px, 1.5vw, 19px);
+        font-weight: 500;
+        line-height: 1.45;
+        color: #f8fafc;
+        transition: opacity 300ms ease;
+      }
+
+      /* Controls HUD */
+      #hud {
+        position: fixed;
+        bottom: 0;
+        inset-inline: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px 20px;
+        background: rgba(5, 8, 15, 0.94);
+        border-top: 1px solid rgba(255, 255, 255, 0.08);
+      }
+
+      .btn {
+        cursor: pointer;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: #11192c;
+        color: #f8fafc;
+        border-radius: 10px;
+        padding: 8px 14px;
+        font-size: 12px;
+        font-weight: 700;
+        transition: all 150ms ease;
+      }
+      .btn:hover { border-color: var(--accent); color: var(--accent); }
+      .btn.primary { background: var(--accent); border-color: var(--accent); color: #05080f; }
+      .btn.primary:hover { background: #34e88c; color: #05080f; }
+
+      #progress-track {
+        flex: 1;
+        height: 6px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.1);
+        overflow: hidden;
+        cursor: pointer;
+      }
+      #progress-fill {
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, var(--accent), var(--cyan));
+      }
+
+      #timer {
+        font-family: "JetBrains Mono", monospace;
+        font-size: 12px;
+        color: var(--muted);
+        min-width: 82px;
+        text-align: center;
+      }
+
+      .brand-lockup {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+      }
+      .brand-lockup img {
+        width: 72px;
+        height: 72px;
+      }
+      .brand-lockup span {
+        font-family: "Outfit", sans-serif;
+        font-size: clamp(38px, 6vw, 72px);
+        font-weight: 900;
+        letter-spacing: -0.02em;
+      }
+      .brand-lockup em {
+        font-style: normal;
+        color: var(--accent);
+      }
+
+      @media (max-width: 768px) {
+        .slide { padding: 28px 18px 150px; }
+        .shot-pair { grid-template-columns: 1fr; }
+        #hud { flex-wrap: wrap; gap: 8px; }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="stage" aria-label="Krikbuzz Live Cinematic Product Showcase">
+      <!-- Scene 1: Opening (0:00 - 0:15) -->
+      <section class="slide active" data-start="0" data-end="15">
+        <img class="bg-photo zoom-in" src="../../apps/frontend/public/hero-stadium.jpg" alt="" />
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow"><span class="dot"></span> Scene 01 · Product Showcase</div>
+          <h1 class="hero-title">Krikbuzz <span>Live</span></h1>
+          <p style="font-size: clamp(16px, 2vw, 24px); color: #cbd5e1; max-width: 700px;">
+            Real-time match updates. Intelligent AI insights. Fan engagement — united.
+          </p>
+        </div>
+      </section>
+
+      <!-- Scene 2: Homepage (0:15 - 0:40) -->
+      <section class="slide" data-start="15" data-end="40">
+        <img class="bg-photo zoom-out" src="../../apps/frontend/public/match-banner.jpg" alt="" />
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow">Scene 02 · Homepage &amp; Discovery</div>
+          <h2 class="scene-title">Cricket Never Stops.</h2>
+          <div class="shot-pair">
+            <div class="shot-frame"><img src="../screenshots/homepage-desktop.png" alt="Homepage" /></div>
+            <div class="shot-frame"><img src="../screenshots/featured-broadcast.png" alt="Featured Broadcast" /></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 3: Live Match Centre (0:40 - 1:15) -->
+      <section class="slide" data-start="40" data-end="75">
+        <img class="bg-photo zoom-in" src="../../apps/frontend/public/match-banner.jpg" alt="" />
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow"><span class="dot"></span> Scene 03 · Live Match Centre</div>
+          <h2 class="scene-title">WebSockets + Redis · Race-Free Replay</h2>
+          <div class="shot-pair">
+            <div class="shot-frame"><img src="../screenshots/live-scoreboard.png" alt="Live Scoreboard" /></div>
+            <div class="shot-frame"><img src="../screenshots/commentary-timeline.png" alt="Commentary Timeline" /></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 4: AI Match Assistant (1:15 - 1:40) -->
+      <section class="slide" data-start="75" data-end="100">
+        <img class="bg-photo zoom-out" src="../../apps/frontend/public/hero-stadium.jpg" alt="" />
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow">Scene 04 · Google Gemini Match AI</div>
+          <h2 class="scene-title">Fact-Grounded Natural Language Insights</h2>
+          <div class="shot-frame"><img src="../screenshots/ask-ai.png" alt="Ask the Match AI" /></div>
+        </div>
+      </section>
+
+      <!-- Scene 5: Fan Engagement (1:40 - 2:05) -->
+      <section class="slide" data-start="100" data-end="125">
+        <img class="bg-photo zoom-in" src="../../apps/frontend/public/match-banner.jpg" alt="" />
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow">Scene 05 · Scorecard &amp; Fan Experience</div>
+          <h2 class="scene-title">Predict · Compete · Connect</h2>
+          <div class="shot-pair">
+            <div class="shot-frame"><img src="../screenshots/scorecard.png" alt="Match Scorecard" /></div>
+            <div class="shot-frame"><img src="../screenshots/live-match-mobile.png" alt="Mobile Experience" style="max-height:54vh; width:auto; margin:0 auto;" /></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scene 6: Technology & Closing (2:05 - 2:30) -->
+      <section class="slide" data-start="125" data-end="150">
+        <img class="bg-photo zoom-in" src="../../apps/frontend/public/hero-stadium.jpg" alt="" />
+        <div class="scrim"></div>
+        <div class="content">
+          <div class="eyebrow">Scene 06 · Modern Engineering</div>
+          <div class="stack-grid">
+            <span class="pill accent">React 18 + TypeScript</span>
+            <span class="pill">Node.js + Express</span>
+            <span class="pill cyan">PostgreSQL 16 + Prisma</span>
+            <span class="pill">Redis 7 Pub/Sub</span>
+            <span class="pill accent">WebSockets Replay</span>
+            <span class="pill cyan">Google Gemini AI</span>
+          </div>
+          <div class="brand-lockup" style="margin-top: 12px;">
+            <img src="../../apps/frontend/public/icon.svg" alt="Krikbuzz Live Logo" />
+            <span>KRIKBUZZ<em>LIVE</em></span>
+          </div>
+          <p style="font-family:'Outfit',sans-serif; font-size:28px; font-weight:800; letter-spacing:0.06em; text-transform:uppercase; color:var(--accent);">
+            Cricket never stops.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <div id="caption-wrap">
+      <div id="caption">Press Play to start the 2:30 Krikbuzz Live showcase.</div>
+    </div>
+
+    <footer id="hud">
+      <button id="play-btn" class="btn primary" type="button">▶ Play</button>
+      <button id="restart-btn" class="btn" type="button">↺ Restart</button>
+      <button id="voice-btn" class="btn" type="button" title="Toggle browser speech narration">🔇 Voice Off</button>
+      <button id="music-btn" class="btn" type="button" title="Toggle subtle ambient pad">♫ Pad Off</button>
+      <div id="progress-track" title="Click to seek"><div id="progress-fill"></div></div>
+      <div id="timer">0:00 / 2:30</div>
+      <button id="fs-btn" class="btn" type="button">⛶ Fullscreen</button>
+    </footer>
+
+    <script>
+      const TOTAL = 150;
+      const CAPTIONS = [
+        [0, 5, "Welcome to Krikbuzz Live."],
+        [5, 9, "Experience cricket beyond the scoreboard."],
+        [9, 15, "A modern cricket platform bringing real-time match updates, intelligent AI insights and fan engagement together in one seamless experience."],
+        [15, 22, "Discover a beautifully designed cricket experience."],
+        [22, 31, "Explore live broadcasts, upcoming fixtures and completed matches through an intuitive interface."],
+        [31, 40, "Find the matches that matter, follow your favourite teams and access important match information instantly."],
+        [40, 48, "At the heart of Krikbuzz Live is its real-time match centre."],
+        [48, 56, "Follow live scores, run rates, targets and match statistics."],
+        [56, 65, "Every important moment comes alive through ball-by-ball commentary, including boundaries, sixes and wickets."],
+        [65, 75, "Powered by WebSockets and Redis, the platform delivers live match events with reliable replay and reconnection support."],
+        [75, 81, "Cricket is more than numbers."],
+        [81, 90, "With the AI-powered match assistant, users can ask questions about the game in natural language."],
+        [90, 100, "Understand match situations, explore recent overs and get intelligent insights powered by Google Gemini."],
+        [100, 107, "The excitement doesn't stop with live scores."],
+        [107, 117, "Make match predictions, compete through leaderboards and connect with fellow cricket fans in the community."],
+        [117, 125, "Krikbuzz Live brings the cricket experience closer to its fans."],
+        [125, 136, "Built with React, TypeScript, Node.js, Express, PostgreSQL, Prisma, Redis and WebSockets, with Google Gemini AI integration."],
+        [136, 143, "Krikbuzz Live combines modern engineering with the excitement of live cricket."],
+        [143, 146, "Krikbuzz Live."],
+        [146, 150, "Cricket never stops."],
+      ];
+
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const playBtn = document.getElementById("play-btn");
+      const restartBtn = document.getElementById("restart-btn");
+      const voiceBtn = document.getElementById("voice-btn");
+      const musicBtn = document.getElementById("music-btn");
+      const fsBtn = document.getElementById("fs-btn");
+      const captionEl = document.getElementById("caption");
+      const progressFill = document.getElementById("progress-fill");
+      const progressTrack = document.getElementById("progress-track");
+      const timerEl = document.getElementById("timer");
+
+      let elapsed = 0;
+      let playing = false;
+      let lastTick = 0;
+      let lastCaption = "";
+      let voiceEnabled = false;
+      let musicEnabled = false;
+      let audioCtx = null;
+      let masterGain = null;
+
+      function fmt(sec) {
+        const s = Math.max(0, Math.min(TOTAL, Math.floor(sec)));
+        return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+      }
+
+      function speak(text) {
+        if (!voiceEnabled || !("speechSynthesis" in window)) return;
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        const voices = window.speechSynthesis.getVoices();
+        const preferred =
+          voices.find((v) => /en-IN/i.test(v.lang) && /male|ravi|prabhat/i.test(v.name)) ||
+          voices.find((v) => /en-IN/i.test(v.lang)) ||
+          voices.find((v) => /en-/i.test(v.lang));
+        if (preferred) u.voice = preferred;
+        u.rate = 0.98;
+        u.pitch = 0.95;
+        window.speechSynthesis.speak(u);
+      }
+
+      function toggleAmbientPad() {
+        if (!audioCtx) {
+          audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = 0.0;
+          masterGain.connect(audioCtx.destination);
+          // Warm subtle minor-9th stadium pad
+          [110, 164.81, 196, 246.94].forEach((freq) => {
+            const osc = audioCtx.createOscillator();
+            const filter = audioCtx.createBiquadFilter();
+            osc.type = "triangle";
+            osc.frequency.value = freq;
+            filter.type = "lowpass";
+            filter.frequency.value = 380;
+            osc.connect(filter);
+            filter.connect(masterGain);
+            osc.start();
+          });
+        }
+        musicEnabled = !musicEnabled;
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        masterGain.gain.setTargetAtTime(musicEnabled ? 0.05 : 0.0, audioCtx.currentTime, 0.8);
+        musicBtn.textContent = musicEnabled ? "♫ Pad On" : "♫ Pad Off";
+      }
+
+      function renderFrame(forceSpeak = false) {
+        for (const s of slides) {
+          const st = Number(s.dataset.start);
+          const en = Number(s.dataset.end);
+          s.classList.toggle("active", elapsed >= st && (elapsed < en || (en === TOTAL && elapsed >= TOTAL)));
+        }
+
+        const cap = CAPTIONS.find(([st, en]) => elapsed >= st && elapsed < en) || CAPTIONS[CAPTIONS.length - 1];
+        if (cap && (cap[2] !== lastCaption || forceSpeak)) {
+          lastCaption = cap[2];
+          captionEl.textContent = cap[2];
+          if (playing) speak(cap[2]);
+        }
+
+        progressFill.style.width = `${Math.min(100, (elapsed / TOTAL) * 100)}%`;
+        timerEl.textContent = `${fmt(elapsed)} / ${fmt(TOTAL)}`;
+
+        if (musicEnabled && masterGain && audioCtx) {
+          const fade = elapsed > 144 ? Math.max(0, (TOTAL - elapsed) / 6) : 1;
+          masterGain.gain.setTargetAtTime(0.05 * fade, audioCtx.currentTime, 0.25);
+        }
+      }
+
+      function loop(now) {
+        if (!playing) return;
+        const dt = (now - lastTick) / 1000;
+        lastTick = now;
+        elapsed = Math.min(TOTAL, elapsed + dt);
+        renderFrame();
+        if (elapsed >= TOTAL) {
+          playing = false;
+          playBtn.textContent = "▶ Play";
+          return;
+        }
+        requestAnimationFrame(loop);
+      }
+
+      playBtn.addEventListener("click", () => {
+        if (elapsed >= TOTAL) elapsed = 0;
+        playing = !playing;
+        playBtn.textContent = playing ? "⏸ Pause" : "▶ Play";
+        if (playing) {
+          lastTick = performance.now();
+          renderFrame(true);
+          requestAnimationFrame(loop);
+        } else if ("speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+        }
+      });
+
+      restartBtn.addEventListener("click", () => {
+        elapsed = 0;
+        lastCaption = "";
+        renderFrame(playing);
+      });
+
+      voiceBtn.addEventListener("click", () => {
+        voiceEnabled = !voiceEnabled;
+        voiceBtn.textContent = voiceEnabled ? "🔊 Voice On" : "🔇 Voice Off";
+        if (!voiceEnabled && "speechSynthesis" in window) window.speechSynthesis.cancel();
+        else if (playing) speak(lastCaption);
+      });
+
+      musicBtn.addEventListener("click", toggleAmbientPad);
+
+      progressTrack.addEventListener("click", (e) => {
+        const rect = progressTrack.getBoundingClientRect();
+        elapsed = ((e.clientX - rect.left) / rect.width) * TOTAL;
+        lastCaption = "";
+        renderFrame(playing);
+      });
+
+      fsBtn.addEventListener("click", () => {
+        if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+        else document.exitFullscreen?.();
+      });
+
+      renderFrame();
+    </script>
+  </body>
+</html>
