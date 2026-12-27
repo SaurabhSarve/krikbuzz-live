@@ -1,4 +1,5 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import {
   Check,
@@ -25,22 +26,24 @@ interface ChatTurn {
 }
 
 const SUGGESTIONS = [
+  "Who is dominating this match?",
   "Who is the top scorer?",
-  "How is the match progressing?",
-  "Which bowler has the most wickets?",
-  "What is the current run rate?",
+  "What happened in the last over?",
   "What does the team need to win?",
-  "What is the current partnership?",
+  "Summarize the current innings.",
+  "Which bowler has the most wickets?",
 ];
 
 export function AskMatchPanel({ matchId }: { matchId: string }) {
   const { showToast } = useToast();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [question, setQuestion] = useState("");
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [listening, setListening] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const inFlightRef = useRef(false);
+  const autoAskedRef = useRef<string | null>(null);
 
   const askMutation = useMutation({
     mutationFn: (payload: { id: string; q: string }) => api.askMatch(matchId, payload.q),
@@ -79,6 +82,19 @@ export function AskMatchPanel({ matchId }: { matchId: string }) {
     setQuestion("");
     askMutation.mutate({ id, q: trimmed });
   };
+
+  // Support deep-linked prompts from Homepage Ask AI Spotlight (/ask?q=...)
+  useEffect(() => {
+    const qParam = searchParams.get("q")?.trim();
+    if (qParam && autoAskedRef.current !== qParam) {
+      autoAskedRef.current = qParam;
+      submitQuestion(qParam);
+      const next = new URLSearchParams(searchParams);
+      next.delete("q");
+      setSearchParams(next, { replace: true });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchParams]);
 
   const retryTurn = (turn: ChatTurn) => {
     if (inFlightRef.current) return;

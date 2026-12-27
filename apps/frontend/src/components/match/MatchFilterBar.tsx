@@ -99,7 +99,7 @@ export function MatchFilterBar({
             value={sortBy}
             onChange={(e) => onSortChange(e.target.value as "live" | "recent" | "runs")}
             aria-label="Sort matches"
-            className="kb-focus min-h-[42px] rounded-xl border border-white/10 bg-navy-900 px-3 text-xs font-medium text-slate-200 transition-colors hover:border-white/20 focus:border-accent"
+            className="kb-focus h-[42px] rounded-xl border border-white/10 bg-navy-900 px-3 py-0 leading-[42px] text-xs font-medium text-slate-200 transition-colors hover:border-white/20 focus:border-accent"
           >
             <option value="live">Live first</option>
             <option value="recent">Most recent</option>

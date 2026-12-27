@@ -7,19 +7,37 @@ import { LiveMatchCard } from "../components/match/LiveMatchCard";
 import { MatchFilterBar, type MatchStatusFilter } from "../components/match/MatchFilterBar";
 import { Button, EmptyState, ErrorState, Skeleton } from "../components/ui/Primitives";
 
+const VALID_STATUS: ReadonlySet<string> = new Set(["ALL", "LIVE", "SCHEDULED", "COMPLETED"]);
+
 export function MatchesPage() {
-  const [searchParams] = useSearchParams();
-  const [statusFilter, setStatusFilter] = useState<MatchStatusFilter>("ALL");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const urlStatus = searchParams.get("status")?.toUpperCase() ?? "ALL";
+  const initialStatus = (VALID_STATUS.has(urlStatus) ? urlStatus : "ALL") as MatchStatusFilter;
+
+  const [statusFilter, setStatusFilter] = useState<MatchStatusFilter>(initialStatus);
   const [searchQuery, setSearchQuery] = useState("");
   const [sortBy, setSortBy] = useState<"live" | "recent" | "runs">("live");
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    const paramStatus = searchParams.get("status")?.toUpperCase() ?? "ALL";
+    if (VALID_STATUS.has(paramStatus)) {
+      setStatusFilter(paramStatus as MatchStatusFilter);
+    }
     if (searchParams.get("focus") === "search") {
       const input = containerRef.current?.querySelector('input[type="search"]') as HTMLInputElement | null;
       input?.focus();
     }
   }, [searchParams]);
+
+  const handleStatusChange = (next: MatchStatusFilter) => {
+    setStatusFilter(next);
+    const nextParams = new URLSearchParams(searchParams);
+    if (next === "ALL") nextParams.delete("status");
+    else nextParams.set("status", next);
+    nextParams.delete("focus");
+    setSearchParams(nextParams, { replace: true });
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["matches"],
@@ -69,20 +87,29 @@ export function MatchesPage() {
     });
   }, [allMatches, statusFilter, searchQuery, sortBy]);
 
+  const heading =
+    statusFilter === "LIVE"
+      ? "Live Matches"
+      : statusFilter === "SCHEDULED"
+      ? "Upcoming Fixtures"
+      : statusFilter === "COMPLETED"
+      ? "Recent Results"
+      : "All Matches";
+
   return (
     <div ref={containerRef} className="space-y-6">
       <div>
-        <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
-          Matches
+        <h1 className="font-display text-3xl font-black tracking-tight text-white">
+          {heading}
         </h1>
         <p className="mt-1 text-sm text-slate-400">
-          Live, upcoming, and completed fixtures synced directly from PostgreSQL.
+          Real-time scores, schedules, and results synced directly from PostgreSQL.
         </p>
       </div>
 
       <MatchFilterBar
         statusFilter={statusFilter}
-        onStatusChange={setStatusFilter}
+        onStatusChange={handleStatusChange}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
         sortBy={sortBy}
@@ -103,14 +130,14 @@ export function MatchesPage() {
       ) : visibleMatches.length === 0 ? (
         <EmptyState
           icon={<Search className="h-5 w-5" />}
-          title="No matches found"
-          description="Try clearing your search term or switching the status filter."
+          title={`No ${statusFilter === "ALL" ? "" : statusFilter.toLowerCase() + " "}matches found`}
+          description="Try switching the status filter or clearing your search query."
           action={
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                setStatusFilter("ALL");
+                handleStatusChange("ALL");
                 setSearchQuery("");
               }}
             >

@@ -1,5 +1,5 @@
-import React, { memo, useEffect, useRef, useState } from "react";
-import { ArrowUp, Pause, Play, Sparkles } from "lucide-react";
+import { memo, useEffect, useRef, useState } from "react";
+import { ArrowUp, Pause, Play, Sparkles, Zap } from "lucide-react";
 import clsx from "clsx";
 import type { BallItem } from "../../lib/types";
 import { BallIndicator } from "./BallIndicator";
@@ -11,72 +11,95 @@ const CommentaryItem = memo(function CommentaryItem({
   ball: BallItem;
   isLatest: boolean;
 }) {
-  const isExtra =
-    ball.extraType !== "NONE" && !ball.isWicket;
-  const isDot =
-    ball.runsTotal === 0 && !ball.isWicket && !isExtra;
+  const isExtra = ball.extraType !== "NONE" && !ball.isWicket;
+  const isDot = ball.runsTotal === 0 && !ball.isWicket && !isExtra;
 
   return (
-    <article
-      className={clsx(
-        "flex items-start gap-3.5 px-4 py-3.5 sm:px-5 transition-colors duration-150",
-        ball.isWicket && "border-l-[3px] border-l-live bg-live-soft/35",
-        !ball.isWicket && ball.isBoundarySix && "border-l-[3px] border-l-accent bg-accent-muted/35",
-        !ball.isWicket && !ball.isBoundarySix && ball.isBoundaryFour && "border-l-[3px] border-l-cyan-400 bg-cyan-500/[0.06]",
-        !ball.isWicket && !ball.isBoundarySix && !ball.isBoundaryFour && "hover:bg-white/[0.02]"
-      )}
-    >
-      {/* Over & Ball Badge */}
-      <div className="flex w-12 shrink-0 flex-col items-center gap-1.5 pt-0.5">
-        <span className="font-mono text-xs font-bold text-slate-300 tabular-nums">
+    <article className="group relative flex gap-4 px-4 py-3.5 sm:px-5">
+      {/* Timeline Rail & Over Marker */}
+      <div className="relative flex w-12 shrink-0 flex-col items-center">
+        <span
+          className={clsx(
+            "mb-1 font-mono text-[11px] font-bold tabular-nums",
+            isLatest ? "text-accent" : "text-slate-400"
+          )}
+        >
           {ball.overLabel}
         </span>
-        <BallIndicator
-          code={ball.outcomeCode}
-          isFour={ball.isBoundaryFour}
-          isSix={ball.isBoundarySix}
-          isWicket={ball.isWicket}
-          size="sm"
+        <div className="relative z-10">
+          <BallIndicator
+            code={ball.outcomeCode}
+            isFour={ball.isBoundaryFour}
+            isSix={ball.isBoundarySix}
+            isWicket={ball.isWicket}
+            size="md"
+          />
+        </div>
+        {/* Vertical timeline track */}
+        <span
+          aria-hidden="true"
+          className="mt-1.5 w-px flex-1 bg-white/[0.08] group-last:hidden"
         />
       </div>
 
-      {/* Commentary Copy */}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-semibold text-white">
-            {ball.bowlerName} <span className="font-normal text-slate-500">to</span>{" "}
-            {ball.strikerName}
-          </span>
+      {/* Event Content */}
+      <div
+        className={clsx(
+          "min-w-0 flex-1 rounded-2xl px-4 py-3 transition-colors duration-150",
+          ball.isWicket &&
+            "border border-live/35 bg-gradient-to-r from-live-soft/90 to-navy-950/60",
+          !ball.isWicket &&
+            ball.isBoundarySix &&
+            "border border-accent/30 bg-gradient-to-r from-accent-muted/80 to-navy-950/60",
+          !ball.isWicket &&
+            !ball.isBoundarySix &&
+            ball.isBoundaryFour &&
+            "border border-cyan-500/25 bg-gradient-to-r from-cyan-500/[0.1] to-navy-950/60",
+          !ball.isWicket &&
+            !ball.isBoundarySix &&
+            !ball.isBoundaryFour &&
+            "border border-transparent bg-navy-950/40 hover:border-white/[0.06]"
+        )}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="font-semibold text-white">
+              {ball.bowlerName} <span className="font-normal text-slate-500">to</span>{" "}
+              {ball.strikerName}
+            </span>
 
-          {ball.isWicket && (
-            <span className="rounded-full bg-live/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-300">
-              WICKET
-            </span>
-          )}
-          {!ball.isWicket && ball.isBoundarySix && (
-            <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
-              SIX
-            </span>
-          )}
-          {!ball.isWicket && ball.isBoundaryFour && (
-            <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-cyan-300">
-              FOUR
-            </span>
-          )}
-          {isExtra && (
-            <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-              {ball.extraType.replace("_", " ")}
-            </span>
-          )}
-          {isLatest && (
-            <span className="rounded-full border border-accent/30 bg-accent-muted px-2 py-0.5 text-[10px] font-semibold text-accent">
-              Latest
-            </span>
-          )}
+            {ball.isWicket && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-live px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-white">
+                <Zap className="h-2.5 w-2.5" /> WICKET
+              </span>
+            )}
+            {!ball.isWicket && ball.isBoundarySix && (
+              <span className="rounded-full bg-accent px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-navy-950">
+                SIX!
+              </span>
+            )}
+            {!ball.isWicket && ball.isBoundaryFour && (
+              <span className="rounded-full bg-cyan-400 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-navy-950">
+                FOUR
+              </span>
+            )}
+            {isExtra && (
+              <span className="rounded-full border border-amber-500/35 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                {ball.extraType.replace("_", " ")}
+              </span>
+            )}
+            {isLatest && (
+              <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent-muted px-2 py-0.5 text-[10px] font-semibold text-accent">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent animate-liveDot" />
+                Latest
+              </span>
+            )}
+          </div>
+
           {ball.commentarySource === "gemini" && (
             <span
               className="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-400"
-              title="Generated by Google Gemini"
+              title="AI commentary generated by Google Gemini"
             >
               <Sparkles className="h-2.5 w-2.5" /> Gemini
             </span>
@@ -85,8 +108,8 @@ const CommentaryItem = memo(function CommentaryItem({
 
         <p
           className={clsx(
-            "mt-1 text-sm leading-relaxed",
-            isDot ? "text-slate-400" : "text-slate-200"
+            "mt-1.5 text-sm leading-relaxed",
+            isDot ? "text-slate-400" : "text-slate-100"
           )}
         >
           {ball.commentary ??
@@ -94,13 +117,17 @@ const CommentaryItem = memo(function CommentaryItem({
               ball.isWicket
                 ? "Wicket!"
                 : `${ball.runsTotal} run${ball.runsTotal === 1 ? "" : "s"}`
-            } — generating commentary…`}
+            } — generating live commentary…`}
         </p>
 
-        <div className="mt-1.5 flex items-center gap-3 font-mono text-[11px] text-slate-500 tabular-nums">
+        <div className="mt-2 flex items-center gap-3 font-mono text-[11px] text-slate-500 tabular-nums">
           <span>
-            Score {ball.scoreAfterRuns}/{ball.scoreAfterWickets}
+            Score{" "}
+            <strong className="text-slate-300">
+              {ball.scoreAfterRuns}/{ball.scoreAfterWickets}
+            </strong>
           </span>
+          <span>·</span>
           <span>Seq #{ball.seq}</span>
         </div>
       </div>
@@ -141,7 +168,7 @@ export function CommentaryFeed({ balls }: { balls: BallItem[] }) {
       <div className="kb-card p-10 text-center">
         <p className="text-sm font-semibold text-white">Waiting for the first delivery</p>
         <p className="mt-1 text-xs text-slate-400">
-          Ball-by-ball commentary streams here live the moment play begins.
+          Ball-by-ball broadcast commentary streams live the moment play begins.
         </p>
       </div>
     );
@@ -149,12 +176,13 @@ export function CommentaryFeed({ balls }: { balls: BallItem[] }) {
 
   return (
     <div className="kb-card relative overflow-hidden">
-      {/* Sticky Commentary Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-navy-950/60 px-4 py-3 sm:px-5">
-        <div className="flex items-center gap-2">
-          <h2 className="text-sm font-bold text-white">Ball-by-Ball Commentary</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.07] bg-navy-950/60 px-5 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <h2 className="font-display text-sm font-bold text-white tracking-tight">
+            Live Broadcast Timeline
+          </h2>
           <span className="rounded-full bg-white/[0.06] px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-300 tabular-nums">
-            {balls.length}
+            {balls.length} balls
           </span>
         </div>
 
@@ -176,25 +204,23 @@ export function CommentaryFeed({ balls }: { balls: BallItem[] }) {
         </button>
       </div>
 
-      {/* Scrollable Feed */}
       <div
         ref={scrollContainerRef}
         onScroll={handleScroll}
-        className="max-h-[560px] divide-y divide-white/[0.05] overflow-y-auto"
+        className="max-h-[600px] overflow-y-auto py-2"
       >
         {balls.map((ball, idx) => (
           <CommentaryItem key={ball.seq} ball={ball} isLatest={idx === 0} />
         ))}
       </div>
 
-      {/* Scroll to Latest Floating Pill */}
       {showJumpLatest && (
         <button
           type="button"
           onClick={scrollToLatest}
-          className="kb-focus absolute bottom-4 right-4 inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-accent px-3.5 text-xs font-bold text-navy-950 shadow-accentBtn transition-transform hover:scale-[1.03]"
+          className="kb-focus absolute bottom-4 right-4 inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-navy-950 shadow-accentBtn transition-transform hover:scale-[1.03]"
         >
-          <ArrowUp className="h-3.5 w-3.5" /> Latest Ball
+          <ArrowUp className="h-3.5 w-3.5" /> Jump to Latest
         </button>
       )}
     </div>
